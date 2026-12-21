@@ -397,7 +397,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-600 mb-1">เบอร์โทรศัพท์</label>
-                        <input type="text" id="dn-phone" placeholder="08x-xxx-xxxx" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                        <input type="text" id="dn-phone" onblur="this.value=normalizeThaiPhone(this.value)" placeholder="0XXXXXXXXX" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-600 mb-1">ที่อยู่จัดส่ง</label>
@@ -723,7 +723,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-bold text-gray-600 mb-1">เบอร์โทร / ติดต่อ</label>
-                            <input type="text" id="borrow-phone" placeholder="08x-xxx-xxxx" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                            <input type="text" id="borrow-phone" onblur="this.value=normalizeThaiPhone(this.value)" placeholder="0XXXXXXXXX" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-600 mb-1">วันที่กำหนดคืน</label>
@@ -2118,7 +2118,7 @@
                     shippingMethod: document.getElementById('dn-method').value,
                     trackingNo: document.getElementById('dn-tracking').value.trim(),
                     recipientName: recipientName,
-                    recipientPhone: document.getElementById('dn-phone').value.trim(),
+                    recipientPhone: normalizeThaiPhone(document.getElementById('dn-phone').value),
                     recipientAddress: document.getElementById('dn-address').value.trim(),
                     shipDate: document.getElementById('dn-ship-date').value || getTodayIsoLocal(),
                     note: document.getElementById('dn-note').value.trim(),
@@ -2833,7 +2833,7 @@
                     input.value = c.name || '';
                     const phoneEl = document.getElementById('dn-phone');
                     const addrEl = document.getElementById('dn-address');
-                    if (phoneEl && c.phone) phoneEl.value = c.phone;
+                    if (phoneEl && c.phone) phoneEl.value = normalizeThaiPhone(c.phone);
                     if (addrEl && c.address) addrEl.value = c.address;
                     box.classList.add('hidden');
                 };
@@ -2860,6 +2860,19 @@
         });
 
         // ==================== Utilities ====================
+        function normalizeThaiPhone(raw) {
+            const text = raw !== undefined && raw !== null ? String(raw).trim() : '';
+            if (!text || text === '-') return '';
+            let digits = text.replace(/\D/g, '');
+            if (!digits) return text;
+            if (digits.startsWith('66') && (digits.length === 10 || digits.length === 11)) {
+                digits = '0' + digits.slice(2);
+            } else if (!digits.startsWith('0') && (digits.length === 8 || digits.length === 9)) {
+                digits = '0' + digits;
+            }
+            return digits;
+        }
+
         function formatMoney(num) {
             const n = Number(num) || 0;
             return n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
