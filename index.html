@@ -120,14 +120,14 @@
                         <button type="button" onclick="closeDocsMenu(); openReceiptHistoryModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-gray-800 hover:bg-blue-50 flex items-center border-b border-gray-100 transition">
                             <i class="fas fa-receipt w-5 text-[#1e3a8a]"></i> 3. ใบเสร็จ
                         </button>
-                        <button type="button" onclick="closeDocsMenu(); openDeliveryNotesModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-gray-800 hover:bg-blue-50 flex items-center transition">
+                        <button type="button" onclick="closeDocsMenu(); openDeliveryNotesModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-gray-800 hover:bg-blue-50 flex items-center border-b border-gray-100 transition">
                             <i class="fas fa-truck w-5 text-[#1e3a8a]"></i> 4. ใบส่งของ
+                        </button>
+                        <button type="button" onclick="closeDocsMenu(); openBorrowModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-gray-800 hover:bg-blue-50 flex items-center transition">
+                            <i class="fas fa-file-signature w-5 text-[#1e3a8a]"></i> 5. ใบยืมสินค้า
                         </button>
                     </div>
                 </div>
-                <button type="button" onclick="closeDocsMenu(); openBorrowModal()" class="text-xs bg-white/15 hover:bg-white/25 border border-blue-300/50 text-white px-2.5 py-1.5 rounded-lg font-bold transition flex items-center whitespace-nowrap flex-shrink-0" title="ออกใบยืมสินค้าและรับคืนสินค้า">
-                    <i class="fas fa-file-signature mr-1"></i> ใบยืมสินค้า
-                </button>
             </div>
         </header>
 
@@ -353,18 +353,96 @@
         </div>
     </div>
 
-    <!-- ==================== Modal รายการใบส่งของ ==================== -->
+    <!-- ==================== Modal ใบส่งของแบบทางการ (ชีท DeliveryNotes) ==================== -->
     <div id="modal-delivery-notes" class="hidden fixed inset-0 bg-black/60 z-40 flex items-end sm:items-center justify-center backdrop-blur-sm">
-        <div class="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             <div class="bg-[#1e3a8a] text-white px-5 py-4 flex items-center justify-between border-b-4 border-[#3b82f6]">
-                <h3 class="font-bold text-base"><i class="fas fa-truck mr-2"></i>รายการใบส่งของ (ดู / ดาวน์โหลด PDF / ส่ง LINE)</h3>
+                <h3 class="font-bold text-base"><i class="fas fa-truck mr-2"></i>ใบส่งของ</h3>
                 <button type="button" onclick="closeDeliveryNotesModal()" class="text-blue-200 hover:text-white text-xl"><i class="fas fa-times"></i></button>
             </div>
-            <div class="p-4 bg-white border-b border-gray-200 flex space-x-2">
-                <input type="text" id="delivery-search-input" onkeypress="if(event.key==='Enter'){loadDeliveryNotes();}" placeholder="ค้นหาเลขที่ใบส่งของ หรือชื่อลูกค้า..." class="flex-grow px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
-                <button type="button" onclick="loadDeliveryNotes()" id="btn-search-delivery" class="px-4 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-lg font-bold text-sm">ค้นหา</button>
+
+            <div class="bg-white border-b border-gray-200 px-4 pt-2 flex gap-2">
+                <button type="button" id="dn-tab-create" onclick="switchDeliveryTab('create')" class="flex-1 py-2 text-xs font-bold border-b-2 border-[#1e3a8a] text-[#1e3a8a] transition">
+                    <i class="fas fa-plus-circle mr-1"></i> สร้างใบส่งของ
+                </button>
+                <button type="button" id="dn-tab-history" onclick="switchDeliveryTab('history')" class="flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-gray-500 transition">
+                    <i class="fas fa-history mr-1"></i> ประวัติใบส่งของ
+                </button>
             </div>
-            <div id="delivery-notes-list" class="p-4 overflow-y-auto space-y-2.5 flex-grow bg-gray-50 min-h-[220px]"></div>
+
+            <!-- แท็บสร้างใบส่งของใหม่ -->
+            <div id="dn-panel-create" class="p-4 overflow-y-auto flex-grow bg-gray-50 space-y-3 safe-bottom">
+                <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1">วิธีการจัดส่ง *</label>
+                            <select id="dn-method" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                                <option value="นำส่งจากร้านค้า">นำส่งจากร้านค้า</option>
+                                <option value="บริการไปรษณีย์">บริการไปรษณีย์</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1">วันที่จัดส่ง</label>
+                            <input type="date" id="dn-ship-date" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">เลขที่พัสดุ / อ้างอิงการนำส่ง</label>
+                        <input type="text" id="dn-tracking" placeholder="เช่น EF123456789TH หรือชื่อพนักงานนำส่ง" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">ชื่อผู้รับ / ลูกค้า *</label>
+                        <input type="text" id="dn-name" placeholder="ระบุชื่อ-สกุล หรือหน่วยงาน" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">เบอร์โทรศัพท์</label>
+                        <input type="text" id="dn-phone" placeholder="08x-xxx-xxxx" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">ที่อยู่จัดส่ง</label>
+                        <textarea id="dn-address" rows="2" placeholder="บ้านเลขที่ หมู่ ตำบล อำเภอ จังหวัด รหัสไปรษณีย์" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">หมายเหตุ (ไม่บังคับ)</label>
+                        <input type="text" id="dn-note" placeholder="เช่น ส่งช่วงบ่าย / ระวังสินค้าแตกหัก" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2.5">
+                    <button type="button" onclick="startDeliveryScan()" class="w-full py-2.5 bg-[#06C755] hover:bg-[#05b34c] text-white rounded-xl font-bold text-xs shadow-sm flex items-center justify-center transition">
+                        <i class="fas fa-qrcode text-base mr-2"></i> สแกนบาร์โค้ดเพิ่มสินค้า
+                    </button>
+                    <div class="flex space-x-2">
+                        <input type="text" id="dn-item-search-input" onkeypress="if(event.key==='Enter'){searchProductForDelivery();}" placeholder="พิมพ์รหัส หรือชื่อสินค้า..." class="flex-grow px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                        <button type="button" onclick="searchProductForDelivery()" id="btn-dn-item-search" class="px-3.5 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-lg font-bold text-xs flex-shrink-0">เพิ่ม</button>
+                    </div>
+                    <div id="dn-item-search-results" class="hidden divide-y divide-gray-100 border border-blue-100 rounded-lg overflow-hidden max-h-40 overflow-y-auto"></div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-[#1e3a8a]">รายการสินค้าที่จะส่ง (<span id="dn-item-count">0</span> ชิ้น)</span>
+                        <span class="text-xs font-bold text-green-700">มูลค่ารวม ฿<span id="dn-total-value">0.00</span></span>
+                    </div>
+                    <div id="dn-cart-list" class="space-y-2 text-xs">
+                        <div class="py-4 text-center text-gray-400">ยังไม่มีรายการสินค้า</div>
+                    </div>
+                    <button type="button" onclick="submitDeliveryNoteForm()" id="btn-submit-dn" class="w-full py-3 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-xl font-bold text-sm shadow transition mt-1">
+                        <i class="fas fa-save mr-1.5"></i> บันทึกใบส่งของ
+                    </button>
+                </div>
+            </div>
+
+            <!-- แท็บประวัติใบส่งของ / ดาวน์โหลด PDF แบบทางการ -->
+            <div id="dn-panel-history" class="hidden p-4 overflow-y-auto flex-grow bg-gray-50 space-y-2.5 safe-bottom">
+                <div class="flex space-x-2">
+                    <input type="text" id="dn-search-input" onkeypress="if(event.key==='Enter'){loadDeliveryNotesHistory();}" placeholder="ค้นหาเลขที่ใบส่งของ (DN-...), ผู้รับ, เลขพัสดุ..." class="flex-grow px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                    <button type="button" onclick="loadDeliveryNotesHistory()" class="px-4 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-lg font-bold text-xs flex-shrink-0">ค้นหา</button>
+                </div>
+                <div id="delivery-notes-list" class="space-y-2.5 text-xs">
+                    <div class="py-8 text-center text-gray-400">กำลังโหลดประวัติใบส่งของ...</div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1866,62 +1944,268 @@
             showReceiptModal(rcpt);
         }
 
-        // ==================== รายการใบส่งของ ====================
+        // ==================== ระบบใบส่งของแบบทางการ (สร้าง + ประวัติ + PDF) ====================
+        let deliveryCart = [];
+        let deliverySearchResults = [];
         let cachedDeliveryNotes = [];
 
         function openDeliveryNotesModal() {
-            document.getElementById('delivery-search-input').value = '';
+            const shipInput = document.getElementById('dn-ship-date');
+            if (shipInput && !shipInput.value) shipInput.value = getTodayIsoLocal();
+            switchDeliveryTab('create');
             document.getElementById('modal-delivery-notes').classList.remove('hidden');
-            loadDeliveryNotes();
         }
 
         function closeDeliveryNotesModal() {
             document.getElementById('modal-delivery-notes').classList.add('hidden');
         }
 
-        async function loadDeliveryNotes() {
-            const listEl = document.getElementById('delivery-notes-list');
-            const query = document.getElementById('delivery-search-input').value.trim();
-            listEl.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดรายการใบส่งของ...</div>';
+        function switchDeliveryTab(tab) {
+            const isCreate = tab === 'create';
+            document.getElementById('dn-panel-create').classList.toggle('hidden', !isCreate);
+            document.getElementById('dn-panel-history').classList.toggle('hidden', isCreate);
+            document.getElementById('dn-tab-create').className = 'flex-1 py-2 text-xs font-bold border-b-2 transition ' + (isCreate ? 'border-[#1e3a8a] text-[#1e3a8a]' : 'border-transparent text-gray-500');
+            document.getElementById('dn-tab-history').className = 'flex-1 py-2 text-xs font-bold border-b-2 transition ' + (!isCreate ? 'border-[#1e3a8a] text-[#1e3a8a]' : 'border-transparent text-gray-500');
+            if (!isCreate) loadDeliveryNotesHistory();
+        }
 
+        async function startDeliveryScan() {
+            if (!liff.isInClient() || typeof liff.scanCodeV2 !== 'function') {
+                showToast('กรุณาเปิดในแอป LINE เพื่อใช้กล้องสแกน หรือพิมพ์ค้นหาด้านล่าง');
+                document.getElementById('dn-item-search-input').focus();
+                return;
+            }
             try {
-                const res = await callGasApi({ action: 'getReceipts', query: query, paymentFilter: 'ใบส่งของ' });
+                const res = await liff.scanCodeV2();
+                const code = (res && res.value) ? res.value.trim() : '';
+                if (!code) return;
+                document.getElementById('dn-item-search-input').value = code;
+                await searchProductForDelivery();
+            } catch (err) {
+                showToast('ยกเลิกหรือเปิดกล้องไม่สำเร็จ');
+            }
+        }
+
+        async function searchProductForDelivery() {
+            const q = document.getElementById('dn-item-search-input').value.trim();
+            if (!q) {
+                showToast('กรุณาพิมพ์รหัสหรือชื่อสินค้า');
+                return;
+            }
+            const btn = document.getElementById('btn-dn-item-search');
+            btn.disabled = true;
+            btn.textContent = '...';
+            try {
+                const res = await fetchProductCached(q);
+                const box = document.getElementById('dn-item-search-results');
                 if (!res.ok) {
-                    listEl.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    box.classList.add('hidden');
+                    showToast(res.error || 'ไม่พบสินค้า');
                     return;
                 }
-                cachedDeliveryNotes = (res.receipts || []).filter(r => (r.paymentMethod || '').indexOf('ใบส่งของ') !== -1);
+                const list = res.product ? [res.product] : (res.products || []);
+                if (list.length === 0) {
+                    box.classList.add('hidden');
+                    showToast('ไม่พบสินค้าที่ค้นหา');
+                    return;
+                }
+                if (list.length === 1) {
+                    addProductToDeliveryCart(list[0]);
+                    document.getElementById('dn-item-search-input').value = '';
+                    box.classList.add('hidden');
+                    return;
+                }
+                deliverySearchResults = list;
+                box.innerHTML = '';
+                list.forEach((p, idx) => {
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'w-full text-left px-3 py-2 bg-white hover:bg-blue-50 flex justify-between items-center text-xs';
+                    row.innerHTML = '<span class="truncate pr-2"><b class="text-[#1e3a8a]">' + escapeHtml(p.id) + '</b> ' + escapeHtml(p.name) + '</span><span class="font-bold text-green-700 flex-shrink-0">฿' + formatMoney(p.price) + '</span>';
+                    row.onclick = () => {
+                        addProductToDeliveryCart(deliverySearchResults[idx]);
+                        box.classList.add('hidden');
+                        document.getElementById('dn-item-search-input').value = '';
+                    };
+                    box.appendChild(row);
+                });
+                box.classList.remove('hidden');
+            } catch (err) {
+                showToast('ค้นหาสินค้าผิดพลาด: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'เพิ่ม';
+            }
+        }
+
+        function addProductToDeliveryCart(prod) {
+            const exist = deliveryCart.find(it => it.id === prod.id);
+            if (exist) {
+                exist.qty += 1;
+            } else {
+                deliveryCart.push({
+                    id: prod.id,
+                    name: prod.name,
+                    price: Number(prod.price) || 0,
+                    unit: prod.unit || 'ชิ้น',
+                    qty: 1
+                });
+            }
+            renderDeliveryCart();
+            showToast('เพิ่ม ' + prod.name + ' แล้ว');
+        }
+
+        function changeDeliveryQty(idx, delta) {
+            if (!deliveryCart[idx]) return;
+            deliveryCart[idx].qty += delta;
+            if (deliveryCart[idx].qty <= 0) {
+                deliveryCart.splice(idx, 1);
+            }
+            renderDeliveryCart();
+        }
+
+        function renderDeliveryCart() {
+            const listEl = document.getElementById('dn-cart-list');
+            const totalQty = deliveryCart.reduce((s, it) => s + it.qty, 0);
+            const totalVal = deliveryCart.reduce((s, it) => s + (it.qty * it.price), 0);
+            document.getElementById('dn-item-count').textContent = totalQty;
+            document.getElementById('dn-total-value').textContent = formatMoney(totalVal);
+
+            if (deliveryCart.length === 0) {
+                listEl.innerHTML = '<div class="py-4 text-center text-gray-400">ยังไม่มีรายการสินค้า</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            deliveryCart.forEach((it, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-lg p-2';
+                row.innerHTML =
+                    '<div class="min-w-0">' +
+                        '<p class="font-bold text-gray-800 truncate">' + escapeHtml(it.name) + '</p>' +
+                        '<p class="text-[11px] text-gray-500">' + escapeHtml(it.id) + ' • ฿' + formatMoney(it.price) + '</p>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-1.5 flex-shrink-0">' +
+                        '<button type="button" onclick="changeDeliveryQty(' + idx + ', -1)" class="w-6 h-6 rounded bg-gray-200 hover:bg-gray-300 font-bold text-gray-700">-</button>' +
+                        '<span class="w-6 text-center font-bold">' + it.qty + '</span>' +
+                        '<button type="button" onclick="changeDeliveryQty(' + idx + ', 1)" class="w-6 h-6 rounded bg-blue-100 hover:bg-blue-200 font-bold text-[#1e3a8a]">+</button>' +
+                    '</div>';
+                listEl.appendChild(row);
+            });
+        }
+
+        async function submitDeliveryNoteForm() {
+            const recipientName = document.getElementById('dn-name').value.trim();
+            if (!recipientName) {
+                showToast('กรุณาระบุชื่อผู้รับหรือลูกค้า');
+                document.getElementById('dn-name').focus();
+                return;
+            }
+            if (deliveryCart.length === 0) {
+                showToast('กรุณาเพิ่มรายการสินค้าที่จะส่งอย่างน้อย 1 รายการ');
+                return;
+            }
+
+            const btn = document.getElementById('btn-submit-dn');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังบันทึก...';
+
+            try {
+                const payload = {
+                    action: 'submitDeliveryNote',
+                    userId: staffProfile ? staffProfile.userId : '',
+                    shippingMethod: document.getElementById('dn-method').value,
+                    trackingNo: document.getElementById('dn-tracking').value.trim(),
+                    recipientName: recipientName,
+                    recipientPhone: document.getElementById('dn-phone').value.trim(),
+                    recipientAddress: document.getElementById('dn-address').value.trim(),
+                    shipDate: document.getElementById('dn-ship-date').value || getTodayIsoLocal(),
+                    note: document.getElementById('dn-note').value.trim(),
+                    items: deliveryCart
+                };
+                const res = await callGasApi(payload);
+                if (!res.ok) {
+                    showToast(res.error || 'บันทึกใบส่งของไม่สำเร็จ');
+                    return;
+                }
+                showToast('บันทึกใบส่งของ ' + res.deliveryNote.deliveryNo + ' เรียบร้อย');
+                // ล้างฟอร์ม
+                document.getElementById('dn-tracking').value = '';
+                document.getElementById('dn-name').value = '';
+                document.getElementById('dn-phone').value = '';
+                document.getElementById('dn-address').value = '';
+                document.getElementById('dn-note').value = '';
+                deliveryCart = [];
+                renderDeliveryCart();
+                switchDeliveryTab('history');
+            } catch (err) {
+                showToast('บันทึกผิดพลาด: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+
+        async function loadDeliveryNotesHistory() {
+            const listEl = document.getElementById('delivery-notes-list');
+            const query = (document.getElementById('dn-search-input').value || '').trim();
+            listEl.innerHTML = '<div class="py-8 text-center text-gray-400"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดประวัติใบส่งของ...</div>';
+
+            try {
+                const res = await callGasApi({ action: 'getDeliveryNotes', query: query });
+                if (!res.ok) {
+                    listEl.innerHTML = '<div class="py-8 text-center text-red-500">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    return;
+                }
+                cachedDeliveryNotes = res.deliveryNotes || [];
                 if (cachedDeliveryNotes.length === 0) {
-                    listEl.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm">ไม่พบรายการใบส่งของ</div>';
+                    listEl.innerHTML = '<div class="py-8 text-center text-gray-400">ยังไม่มีรายการใบส่งของ</div>';
                     return;
                 }
 
                 listEl.innerHTML = '';
-                cachedDeliveryNotes.forEach((rcpt, idx) => {
+                cachedDeliveryNotes.forEach((dn, idx) => {
+                    const isPost = (dn.shippingMethod || '').indexOf('ไปรษณีย์') !== -1;
+                    const badgeClass = isPost ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800';
                     const card = document.createElement('div');
-                    card.className = 'bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm flex items-center justify-between gap-2';
+                    card.className = 'bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2';
                     card.innerHTML =
-                        '<div class="min-w-0">' +
-                            '<p class="font-mono text-xs font-bold text-[#1e3a8a]">' + escapeHtml(rcpt.receiptNo) + '</p>' +
-                            '<p class="text-xs text-gray-500 mt-0.5">' + escapeHtml(rcpt.timestamp) + ' • ' + escapeHtml(rcpt.customerName) + '</p>' +
-                            '<p class="text-sm font-bold text-amber-700 mt-1">฿' + formatMoney(rcpt.grandTotal) + ' <span class="text-[11px] font-normal text-gray-500">(' + rcpt.items.length + ' รายการ • ' + escapeHtml(rcpt.paymentMethod || 'ใบส่งของ') + ')</span></p>' +
+                        '<div class="flex justify-between items-start gap-2">' +
+                            '<div class="min-w-0">' +
+                                '<p class="font-mono font-bold text-[#1e3a8a]">' + escapeHtml(dn.deliveryNo) + '</p>' +
+                                '<p class="text-gray-700 font-semibold mt-0.5 truncate">' + escapeHtml(dn.recipientName) + '</p>' +
+                                '<p class="text-[11px] text-gray-500">' + escapeHtml(dn.issueDate) + (dn.trackingNo ? ' • เลขพัสดุ/อ้างอิง: ' + escapeHtml(dn.trackingNo) : '') + '</p>' +
+                            '</div>' +
+                            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ' + badgeClass + '">' + escapeHtml(dn.shippingMethod || 'นำส่งจากร้านค้า') + '</span>' +
                         '</div>' +
-                        '<button type="button" onclick="openSavedDeliveryNote(' + idx + ')" class="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-[#1e3a8a] border border-blue-200 rounded-lg font-bold text-xs flex-shrink-0 transition">' +
-                            '<i class="fas fa-eye mr-1"></i> ดู / PDF' +
+                        '<div class="flex justify-between items-center text-[11px] text-gray-600 pt-1 border-t border-gray-100">' +
+                            '<span>' + (dn.items ? dn.items.length : 0) + ' รายการ</span>' +
+                            '<span class="font-bold text-green-700">฿' + formatMoney(dn.totalValue || 0) + '</span>' +
+                        '</div>' +
+                        '<button type="button" onclick="downloadDeliveryNotePdf(' + idx + ')" class="w-full py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition">' +
+                            '<i class="fas fa-file-pdf mr-1"></i> PDF ใบส่งของ' +
                         '</button>';
                     listEl.appendChild(card);
                 });
             } catch (err) {
-                listEl.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
+                listEl.innerHTML = '<div class="py-8 text-center text-red-500">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
             }
         }
 
-        function openSavedDeliveryNote(idx) {
-            const rcpt = cachedDeliveryNotes[idx];
-            if (!rcpt) return;
-            lastReceipt = rcpt;
-            closeDeliveryNotesModal();
-            showReceiptModal(rcpt);
+        async function downloadDeliveryNotePdf(idx) {
+            const dn = cachedDeliveryNotes[idx];
+            if (!dn) return;
+            showToast('กำลังสร้างไฟล์ PDF ใบส่งของ...');
+            try {
+                const res = await callGasApi({ action: 'generateDeliveryNotePdf', deliveryNote: dn });
+                if (!res.ok || !res.pdfBase64) {
+                    showToast(res.error || 'สร้างไฟล์ PDF ใบส่งของไม่สำเร็จ');
+                    return;
+                }
+                downloadPdfFromBase64(res.pdfBase64, res.fileName || ('ใบส่งของ_' + dn.deliveryNo + '.pdf'), res.downloadToken || '');
+            } catch (err) {
+                showToast('ดาวน์โหลด PDF ผิดพลาด: ' + err.message);
+            }
         }
 
         // ==================== สรุปยอดขายประจำวัน & นำส่งเงินขาย ====================
