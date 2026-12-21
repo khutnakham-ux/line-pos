@@ -390,9 +390,10 @@
                         <label class="block text-xs font-bold text-gray-600 mb-1">เลขที่พัสดุ / อ้างอิงการนำส่ง</label>
                         <input type="text" id="dn-tracking" placeholder="เช่น EF123456789TH หรือชื่อพนักงานนำส่ง" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                     </div>
-                    <div>
+                    <div class="relative" id="dn-customer-autocomplete-wrap">
                         <label class="block text-xs font-bold text-gray-600 mb-1">ชื่อผู้รับ / ลูกค้า *</label>
-                        <input type="text" id="dn-name" placeholder="ระบุชื่อ-สกุล หรือหน่วยงาน" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                        <input type="text" id="dn-name" autocomplete="off" oninput="filterDnCustomerSuggestions()" onfocus="filterDnCustomerSuggestions()" placeholder="ระบุชื่อ-สกุล หรือหน่วยงาน" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                        <div id="dn-customer-suggestions" class="hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-44 overflow-y-auto z-50 divide-y divide-gray-100"></div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-600 mb-1">เบอร์โทรศัพท์</label>
@@ -2137,6 +2138,7 @@
                 document.getElementById('dn-note').value = '';
                 deliveryCart = [];
                 renderDeliveryCart();
+                refreshCustomerCache();
                 switchDeliveryTab('history');
             } catch (err) {
                 showToast('บันทึกผิดพลาด: ' + err.message);
@@ -2322,7 +2324,7 @@
             content.classList.add('hidden');
 
             try {
-                const res = await callGasApi({ action: 'getSalesSummary', date: dateVal });
+                const res = await callGasApi({ action: 'getSalesSummary', date: dateVal, mode: 'handover' });
                 if (!res.ok) {
                     showToast(res.error || 'ดึงข้อมูลนำส่งเงินขายไม่สำเร็จ');
                     return;
@@ -2799,11 +2801,61 @@
             box.classList.remove('hidden');
         }
 
+        function filterDnCustomerSuggestions() {
+            const input = document.getElementById('dn-name');
+            const box = document.getElementById('dn-customer-suggestions');
+            if (!input || !box) return;
+            const q = input.value.trim().toLowerCase();
+            if (!q || customerListCache.length === 0) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            const matches = customerListCache.filter(c =>
+                (c.name && c.name.toLowerCase().includes(q)) ||
+                (c.phone && c.phone.toLowerCase().includes(q)) ||
+                (c.address && c.address.toLowerCase().includes(q))
+            ).slice(0, 8);
+
+            if (matches.length === 0) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            box.innerHTML = '';
+            matches.forEach(c => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full px-3 py-2 text-left hover:bg-blue-50 transition';
+                btn.onclick = () => {
+                    input.value = c.name || '';
+                    const phoneEl = document.getElementById('dn-phone');
+                    const addrEl = document.getElementById('dn-address');
+                    if (phoneEl && c.phone) phoneEl.value = c.phone;
+                    if (addrEl && c.address) addrEl.value = c.address;
+                    box.classList.add('hidden');
+                };
+                const sub = [c.address, c.phone].filter(Boolean).join(' • ');
+                btn.innerHTML =
+                    '<p class="text-xs font-bold text-[#1e3a8a] truncate">' + escapeHtml(c.name) + '</p>' +
+                    (sub ? '<p class="text-[11px] text-gray-500 truncate">' + escapeHtml(sub) + '</p>' : '');
+                box.appendChild(btn);
+            });
+            box.classList.remove('hidden');
+        }
+
         document.addEventListener('click', function(e) {
             const wrap = document.getElementById('customer-autocomplete-wrap');
             const box = document.getElementById('customer-suggestions');
             if (wrap && box && !wrap.contains(e.target)) {
                 box.classList.add('hidden');
+            }
+            const dnWrap = document.getElementById('dn-customer-autocomplete-wrap');
+            const dnBox = document.getElementById('dn-customer-suggestions');
+            if (dnWrap && dnBox && !dnWrap.contains(e.target)) {
+                dnBox.classList.add('hidden');
             }
         });
 
