@@ -117,8 +117,11 @@
                         <button type="button" onclick="closeDocsMenu(); openSalesHandoverModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-gray-800 hover:bg-blue-50 flex items-center border-b border-gray-100 transition">
                             <i class="fas fa-hand-holding-usd w-5 text-[#1e3a8a]"></i> 2. นำส่งเงินขาย
                         </button>
-                        <button type="button" onclick="closeDocsMenu(); openReceiptHistoryModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-gray-800 hover:bg-blue-50 flex items-center transition">
+                        <button type="button" onclick="closeDocsMenu(); openReceiptHistoryModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-gray-800 hover:bg-blue-50 flex items-center border-b border-gray-100 transition">
                             <i class="fas fa-receipt w-5 text-[#1e3a8a]"></i> 3. ใบเสร็จ
+                        </button>
+                        <button type="button" onclick="closeDocsMenu(); openDeliveryNotesModal()" class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-gray-800 hover:bg-blue-50 flex items-center transition">
+                            <i class="fas fa-truck w-5 text-[#1e3a8a]"></i> 4. ใบส่งของ
                         </button>
                     </div>
                 </div>
@@ -347,6 +350,21 @@
                 <button type="button" onclick="loadReceiptHistory()" id="btn-search-receipt" class="px-4 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-lg font-bold text-sm">ค้นหา</button>
             </div>
             <div id="receipt-history-list" class="p-4 overflow-y-auto space-y-2.5 flex-grow bg-gray-50 min-h-[220px]"></div>
+        </div>
+    </div>
+
+    <!-- ==================== Modal รายการใบส่งของ ==================== -->
+    <div id="modal-delivery-notes" class="hidden fixed inset-0 bg-black/60 z-40 flex items-end sm:items-center justify-center backdrop-blur-sm">
+        <div class="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="bg-[#1e3a8a] text-white px-5 py-4 flex items-center justify-between border-b-4 border-[#3b82f6]">
+                <h3 class="font-bold text-base"><i class="fas fa-truck mr-2"></i>รายการใบส่งของ (ดู / ดาวน์โหลด PDF / ส่ง LINE)</h3>
+                <button type="button" onclick="closeDeliveryNotesModal()" class="text-blue-200 hover:text-white text-xl"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 bg-white border-b border-gray-200 flex space-x-2">
+                <input type="text" id="delivery-search-input" onkeypress="if(event.key==='Enter'){loadDeliveryNotes();}" placeholder="ค้นหาเลขที่ใบส่งของ หรือชื่อลูกค้า..." class="flex-grow px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                <button type="button" onclick="loadDeliveryNotes()" id="btn-search-delivery" class="px-4 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-lg font-bold text-sm">ค้นหา</button>
+            </div>
+            <div id="delivery-notes-list" class="p-4 overflow-y-auto space-y-2.5 flex-grow bg-gray-50 min-h-[220px]"></div>
         </div>
     </div>
 
@@ -1845,6 +1863,64 @@
             if (!rcpt) return;
             lastReceipt = rcpt;
             closeReceiptHistoryModal();
+            showReceiptModal(rcpt);
+        }
+
+        // ==================== รายการใบส่งของ ====================
+        let cachedDeliveryNotes = [];
+
+        function openDeliveryNotesModal() {
+            document.getElementById('delivery-search-input').value = '';
+            document.getElementById('modal-delivery-notes').classList.remove('hidden');
+            loadDeliveryNotes();
+        }
+
+        function closeDeliveryNotesModal() {
+            document.getElementById('modal-delivery-notes').classList.add('hidden');
+        }
+
+        async function loadDeliveryNotes() {
+            const listEl = document.getElementById('delivery-notes-list');
+            const query = document.getElementById('delivery-search-input').value.trim();
+            listEl.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดรายการใบส่งของ...</div>';
+
+            try {
+                const res = await callGasApi({ action: 'getReceipts', query: query, paymentFilter: 'ใบส่งของ' });
+                if (!res.ok) {
+                    listEl.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    return;
+                }
+                cachedDeliveryNotes = (res.receipts || []).filter(r => (r.paymentMethod || '').indexOf('ใบส่งของ') !== -1);
+                if (cachedDeliveryNotes.length === 0) {
+                    listEl.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm">ไม่พบรายการใบส่งของ</div>';
+                    return;
+                }
+
+                listEl.innerHTML = '';
+                cachedDeliveryNotes.forEach((rcpt, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm flex items-center justify-between gap-2';
+                    card.innerHTML =
+                        '<div class="min-w-0">' +
+                            '<p class="font-mono text-xs font-bold text-[#1e3a8a]">' + escapeHtml(rcpt.receiptNo) + '</p>' +
+                            '<p class="text-xs text-gray-500 mt-0.5">' + escapeHtml(rcpt.timestamp) + ' • ' + escapeHtml(rcpt.customerName) + '</p>' +
+                            '<p class="text-sm font-bold text-amber-700 mt-1">฿' + formatMoney(rcpt.grandTotal) + ' <span class="text-[11px] font-normal text-gray-500">(' + rcpt.items.length + ' รายการ • ' + escapeHtml(rcpt.paymentMethod || 'ใบส่งของ') + ')</span></p>' +
+                        '</div>' +
+                        '<button type="button" onclick="openSavedDeliveryNote(' + idx + ')" class="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-[#1e3a8a] border border-blue-200 rounded-lg font-bold text-xs flex-shrink-0 transition">' +
+                            '<i class="fas fa-eye mr-1"></i> ดู / PDF' +
+                        '</button>';
+                    listEl.appendChild(card);
+                });
+            } catch (err) {
+                listEl.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
+            }
+        }
+
+        function openSavedDeliveryNote(idx) {
+            const rcpt = cachedDeliveryNotes[idx];
+            if (!rcpt) return;
+            lastReceipt = rcpt;
+            closeDeliveryNotesModal();
             showReceiptModal(rcpt);
         }
 
