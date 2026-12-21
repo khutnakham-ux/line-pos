@@ -550,12 +550,26 @@
     <div id="modal-sales-summary" class="hidden fixed inset-0 bg-black/60 z-40 flex items-end sm:items-center justify-center backdrop-blur-sm">
         <div class="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             <div class="bg-[#1e3a8a] text-white px-5 py-4 flex items-center justify-between border-b-4 border-[#3b82f6]">
-                <h3 class="font-bold text-base"><i class="fas fa-chart-bar mr-2"></i>สรุปยอดขายประจำวัน</h3>
+                <h3 class="font-bold text-base"><i class="fas fa-chart-bar mr-2"></i>สรุปยอดขาย</h3>
                 <button type="button" onclick="closeSalesSummaryModal()" class="text-blue-200 hover:text-white text-xl"><i class="fas fa-times"></i></button>
+            </div>
+
+            <div class="bg-white border-b border-gray-200 px-4 pt-2 flex gap-2">
+                <button type="button" id="summary-tab-day" onclick="switchSummaryPeriod('day')" class="flex-1 py-2 text-xs font-bold border-b-2 border-[#1e3a8a] text-[#1e3a8a] transition">
+                    รายวัน
+                </button>
+                <button type="button" id="summary-tab-month" onclick="switchSummaryPeriod('month')" class="flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-gray-500 transition">
+                    รายเดือน
+                </button>
+                <button type="button" id="summary-tab-year" onclick="switchSummaryPeriod('year')" class="flex-1 py-2 text-xs font-bold border-b-2 border-transparent text-gray-500 transition">
+                    รายปี
+                </button>
             </div>
 
             <div class="p-4 bg-white border-b border-gray-200 flex items-center gap-2">
                 <input type="date" id="summary-date-input" onchange="loadSalesSummary()" class="flex-grow px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-semibold text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                <input type="month" id="summary-month-input" onchange="loadSalesSummary()" class="hidden flex-grow px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-semibold text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                <select id="summary-year-input" onchange="loadSalesSummary()" class="hidden flex-grow px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-semibold text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"></select>
                 <button type="button" onclick="loadSalesSummary()" id="btn-load-summary" class="px-4 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-lg font-bold text-sm flex-shrink-0">
                     ดูยอดขาย
                 </button>
@@ -569,7 +583,7 @@
                 <div id="summary-content" class="space-y-4">
                     <div class="bg-[#1e3a8a] text-white rounded-xl p-4 shadow-sm flex items-center justify-between">
                         <div>
-                            <p class="text-xs text-blue-200">ยอดขายรวมวันที่ <span id="sum-display-date">-</span></p>
+                            <p class="text-xs text-blue-200"><span id="sum-period-prefix">ยอดขายรวมวันที่</span> <span id="sum-display-date">-</span></p>
                             <p class="text-2xl font-bold mt-0.5">฿<span id="sum-total-sales">0.00</span></p>
                         </div>
                         <span class="text-xs bg-white/15 border border-blue-300/40 px-2.5 py-1 rounded-full font-semibold"><span id="sum-receipt-count">0</span> บิล</span>
@@ -2222,11 +2236,46 @@
             return y + '-' + m + '-' + d;
         }
 
-        function openSalesSummaryModal() {
-            const input = document.getElementById('summary-date-input');
-            if (!input.value) input.value = getTodayIsoLocal();
-            document.getElementById('modal-sales-summary').classList.remove('hidden');
+        let currentSummaryPeriod = 'day';
+
+        function initSummaryPeriodInputs() {
+            const today = getTodayIsoLocal();
+            const dateEl = document.getElementById('summary-date-input');
+            const monthEl = document.getElementById('summary-month-input');
+            const yearEl = document.getElementById('summary-year-input');
+            if (dateEl && !dateEl.value) dateEl.value = today;
+            if (monthEl && !monthEl.value) monthEl.value = today.slice(0, 7);
+            if (yearEl && yearEl.options.length === 0) {
+                const curY = parseInt(today.slice(0, 4), 10);
+                for (let y = curY + 1; y >= curY - 5; y--) {
+                    const opt = document.createElement('option');
+                    opt.value = String(y);
+                    opt.textContent = 'ปี พ.ศ. ' + (y + 543) + ' (' + y + ')';
+                    if (y === curY) opt.selected = true;
+                    yearEl.appendChild(opt);
+                }
+            }
+        }
+
+        function switchSummaryPeriod(period) {
+            currentSummaryPeriod = (period === 'month' || period === 'year') ? period : 'day';
+            ['day', 'month', 'year'].forEach(p => {
+                const tab = document.getElementById('summary-tab-' + p);
+                if (tab) {
+                    tab.className = 'flex-1 py-2 text-xs font-bold border-b-2 transition ' +
+                        (p === currentSummaryPeriod ? 'border-[#1e3a8a] text-[#1e3a8a]' : 'border-transparent text-gray-500');
+                }
+            });
+            document.getElementById('summary-date-input').classList.toggle('hidden', currentSummaryPeriod !== 'day');
+            document.getElementById('summary-month-input').classList.toggle('hidden', currentSummaryPeriod !== 'month');
+            document.getElementById('summary-year-input').classList.toggle('hidden', currentSummaryPeriod !== 'year');
             loadSalesSummary();
+        }
+
+        function openSalesSummaryModal() {
+            initSummaryPeriodInputs();
+            document.getElementById('modal-sales-summary').classList.remove('hidden');
+            switchSummaryPeriod(currentSummaryPeriod);
         }
 
         function closeSalesSummaryModal() {
@@ -2235,13 +2284,16 @@
 
         function copySalesSummaryText() {
             if (!currentSalesSummaryData) {
-                showToast('กรุณาเลือกวันที่และดูยอดขายก่อนคัดลอก');
+                showToast('กรุณาเลือกช่วงเวลาและดูยอดขายก่อนคัดลอก');
                 return;
             }
             const d = currentSalesSummaryData;
+            const p = d.period || currentSummaryPeriod || 'day';
+            const titleText = p === 'year' ? 'สรุปยอดขายประจำปี' : (p === 'month' ? 'สรุปยอดขายประจำเดือน' : 'สรุปยอดขายประจำวัน');
+            const dateLabel = p === 'year' ? 'ปี' : (p === 'month' ? 'เดือน' : 'วันที่');
             const lines = [
-                '📊 สรุปยอดขายประจำวัน - ' + CONFIG.SHOP_NAME,
-                '📅 วันที่: ' + (d.displayDate || d.date) + ' (' + (d.receiptCount || 0) + ' บิล)',
+                '📊 ' + titleText + ' - ' + CONFIG.SHOP_NAME,
+                '📅 ' + dateLabel + ': ' + (d.displayDate || d.date) + ' (' + (d.receiptCount || 0) + ' บิล)',
                 '------------------------------',
                 '💰 ยอดขายรวมทั้งหมด: ฿' + formatMoney(d.totalSales),
                 '• เงินสด: ฿' + formatMoney(d.cashTotal),
@@ -2252,28 +2304,44 @@
             if (tops.length > 0) {
                 lines.push('');
                 lines.push('🏆 สินค้าขายดี 10 ลำดับ:');
-                tops.forEach(p => {
-                    lines.push(p.rank + '. ' + p.name + ' (' + p.qty + ' ชิ้น / ฿' + formatMoney(p.amount) + ')');
+                tops.forEach(item => {
+                    lines.push(item.rank + '. ' + item.name + ' (' + item.qty + ' ชิ้น / ฿' + formatMoney(item.amount) + ')');
                 });
             }
             copyToClipboard(lines.join('\n'), 'คัดลอกสรุปยอดขายส่ง LINE แล้ว');
         }
 
         async function loadSalesSummary() {
-            const dateVal = document.getElementById('summary-date-input').value || getTodayIsoLocal();
+            initSummaryPeriodInputs();
+            const today = getTodayIsoLocal();
+            let dateVal = today;
+            if (currentSummaryPeriod === 'month') {
+                dateVal = document.getElementById('summary-month-input').value || today.slice(0, 7);
+            } else if (currentSummaryPeriod === 'year') {
+                dateVal = document.getElementById('summary-year-input').value || today.slice(0, 4);
+            } else {
+                dateVal = document.getElementById('summary-date-input').value || today;
+            }
+
             const loading = document.getElementById('summary-loading');
             const content = document.getElementById('summary-content');
             loading.classList.remove('hidden');
             content.classList.add('hidden');
 
             try {
-                const res = await callGasApi({ action: 'getSalesSummary', date: dateVal });
+                const res = await callGasApi({ action: 'getSalesSummary', date: dateVal, period: currentSummaryPeriod });
                 if (!res.ok) {
                     showToast(res.error || 'ดึงข้อมูลสรุปยอดขายไม่สำเร็จ');
                     return;
                 }
 
                 currentSalesSummaryData = res;
+                const prefixEl = document.getElementById('sum-period-prefix');
+                if (prefixEl) {
+                    prefixEl.innerText = currentSummaryPeriod === 'year'
+                        ? 'ยอดขายรวมประจำปี'
+                        : (currentSummaryPeriod === 'month' ? 'ยอดขายรวมประจำเดือน' : 'ยอดขายรวมวันที่');
+                }
                 document.getElementById('sum-display-date').innerText = res.displayDate || dateVal;
                 document.getElementById('sum-total-sales').innerText = formatMoney(res.totalSales);
                 document.getElementById('sum-receipt-count').innerText = res.receiptCount || 0;
@@ -2284,7 +2352,7 @@
                 const tbody = document.getElementById('sum-top-products-body');
                 const tops = Array.isArray(res.topProducts) ? res.topProducts : [];
                 if (tops.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-gray-400">ไม่มีข้อมูลการขายในวันที่เลือก</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-gray-400">ไม่มีข้อมูลการขายในช่วงเวลาที่เลือก</td></tr>';
                 } else {
                     tbody.innerHTML = tops.map(p =>
                         '<tr>' +
