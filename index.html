@@ -1465,7 +1465,7 @@
             if (!lastReceipt) return;
 
             if (lastReceipt.pdfBase64) {
-                downloadPdfFromBase64(lastReceipt.pdfBase64, lastReceipt.pdfFileName || ('ใบเสร็จ_' + lastReceipt.receiptNo + '.pdf'));
+                downloadPdfFromBase64(lastReceipt.pdfBase64, lastReceipt.pdfFileName || ('ใบเสร็จ_' + lastReceipt.receiptNo + '.pdf'), lastReceipt.pdfDownloadToken || '');
                 return;
             }
 
@@ -1483,7 +1483,8 @@
                 const fileName = res.fileName || ('ใบเสร็จ_' + lastReceipt.receiptNo + '.pdf');
                 lastReceipt.pdfBase64 = res.pdfBase64;
                 lastReceipt.pdfFileName = fileName;
-                downloadPdfFromBase64(res.pdfBase64, fileName);
+                lastReceipt.pdfDownloadToken = res.downloadToken || '';
+                downloadPdfFromBase64(res.pdfBase64, fileName, lastReceipt.pdfDownloadToken);
             } catch (err) {
                 showToast('ดาวน์โหลด PDF ผิดพลาด: ' + err.message);
             } finally {
@@ -1492,7 +1493,7 @@
             }
         }
 
-        function downloadPdfFromBase64(base64, fileName) {
+        async function downloadPdfFromBase64(base64, fileName, downloadToken) {
             try {
                 const byteChars = atob(base64);
                 const byteNumbers = new Array(byteChars.length);
@@ -1500,8 +1501,34 @@
                     byteNumbers[i] = byteChars.charCodeAt(i);
                 }
                 const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
-                const blobUrl = URL.createObjectURL(blob);
+                const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+                const isInLine = typeof liff !== 'undefined' && typeof liff.isInClient === 'function' && liff.isInClient();
 
+                // 1) บนมือถือที่รองรับ Web Share API สำหรับไฟล์ PDF (บันทึกเข้า Files / แชร์เข้า LINE ได้จริง)
+                if (isMobile && typeof File !== 'undefined' && typeof navigator.canShare === 'function') {
+                    try {
+                        const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
+                        if (navigator.canShare({ files: [pdfFile] })) {
+                            await navigator.share({ files: [pdfFile], title: fileName });
+                            return;
+                        }
+                    } catch (shareErr) {
+                        if (shareErr && shareErr.name === 'AbortError') return;
+                    }
+                }
+
+                // 2) หากเปิดในแอป LINE (WebView มักบล็อก blob download โดยไม่แจ้ง error) ให้เปิดในเบราว์เซอร์ภายนอก
+                if (isInLine && downloadToken && CONFIG.GAS_API_URL) {
+                    const dlUrl = CONFIG.GAS_API_URL + '?action=downloadPdf&token=' + encodeURIComponent(downloadToken);
+                    if (typeof liff.openWindow === 'function') {
+                        liff.openWindow({ url: dlUrl, external: true });
+                        showToast('กำลังเปิดเบราว์เซอร์เพื่อบันทึกไฟล์ PDF...');
+                        return;
+                    }
+                }
+
+                // 3) เบราว์เซอร์ปกติ (คอมพิวเตอร์ / Chrome / Safari)
+                const blobUrl = URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = blobUrl;
                 link.download = fileName;
@@ -1511,12 +1538,16 @@
 
                 setTimeout(() => {
                     if (link.parentNode) document.body.removeChild(link);
-                }, 200);
+                }, 300);
                 setTimeout(() => {
                     URL.revokeObjectURL(blobUrl);
                 }, 60000);
 
-                showToast('ดาวน์โหลดไฟล์ ' + fileName + ' เรียบร้อย');
+                if (isInLine) {
+                    showToast('หากไม่พบไฟล์ กรุณาเปิดผ่านเบราว์เซอร์ Chrome หรือ Safari');
+                } else {
+                    showToast('ส่งคำสั่งดาวน์โหลดไฟล์ ' + fileName + ' แล้ว');
+                }
             } catch (e) {
                 showToast('ไม่สามารถบันทึกไฟล์ PDF บนอุปกรณ์นี้ได้');
             }
@@ -2007,7 +2038,7 @@
                     showToast(res.error || 'สร้างไฟล์ PDF นำส่งเงินขายไม่สำเร็จ');
                     return;
                 }
-                downloadPdfFromBase64(res.pdfBase64, res.fileName || ('นำส่งเงินขาย_' + currentHandoverData.date + '.pdf'));
+                downloadPdfFromBase64(res.pdfBase64, res.fileName || ('นำส่งเงินขาย_' + currentHandoverData.date + '.pdf'), res.downloadToken || '');
             } catch (err) {
                 showToast('ดาวน์โหลด PDF ผิดพลาด: ' + err.message);
             } finally {
@@ -2330,7 +2361,7 @@
                     showToast(res.error || 'สร้างไฟล์ PDF ไม่สำเร็จ');
                     return;
                 }
-                downloadPdfFromBase64(res.pdfBase64, res.fileName || ('ใบยืมสินค้า_' + b.borrowNo + '.pdf'));
+                downloadPdfFromBase64(res.pdfBase64, res.fileName || ('ใบยืมสินค้า_' + b.borrowNo + '.pdf'), res.downloadToken || '');
             } catch (err) {
                 showToast('ดาวน์โหลด PDF ผิดพลาด: ' + err.message);
             }
