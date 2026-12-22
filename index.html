@@ -375,20 +375,33 @@
                 <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2.5">
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-bold text-gray-600 mb-1">วิธีการจัดส่ง *</label>
+                            <label class="block text-xs font-bold text-gray-600 mb-1">ช่องทางจัดส่ง *</label>
                             <select id="dn-method" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                                 <option value="นำส่งจากร้านค้า">นำส่งจากร้านค้า</option>
-                                <option value="บริการไปรษณีย์">บริการไปรษณีย์</option>
+                                <option value="ไปรษณีย์ไทย (EMS)">ไปรษณีย์ไทย (EMS)</option>
+                                <option value="ไปรษณีย์ไทย (ลงทะเบียน)">ไปรษณีย์ไทย (ลงทะเบียน)</option>
+                                <option value="ขนส่งเอกชน">ขนส่งเอกชน</option>
                             </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1">วิธีชำระเงิน *</label>
+                            <select id="dn-payment-method" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                                <option value="เงินโอน">เงินโอน</option>
+                                <option value="เงินสด">เงินสด</option>
+                                <option value="บัตรเครดิต">บัตรเครดิต</option>
+                                <option value="รอชำระเงิน">รอชำระเงิน</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1">เลขพัสดุ (Tracking)</label>
+                            <input type="text" id="dn-tracking" placeholder="เช่น EF123456789TH" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-600 mb-1">วันที่จัดส่ง</label>
                             <input type="date" id="dn-ship-date" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                         </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-gray-600 mb-1">เลขที่พัสดุ / อ้างอิงการนำส่ง</label>
-                        <input type="text" id="dn-tracking" placeholder="เช่น EF123456789TH หรือชื่อพนักงานนำส่ง" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                     </div>
                     <div class="relative" id="dn-customer-autocomplete-wrap">
                         <label class="block text-xs font-bold text-gray-600 mb-1">ชื่อผู้รับ / ลูกค้า *</label>
@@ -580,46 +593,82 @@
                     <i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังสรุปข้อมูลยอดขาย...
                 </div>
 
-                <div id="summary-content" class="space-y-4">
-                    <div class="bg-[#1e3a8a] text-white rounded-xl p-4 shadow-sm flex items-center justify-between">
-                        <div>
-                            <p class="text-xs text-blue-200"><span id="sum-period-prefix">ยอดขายรวมวันที่</span> <span id="sum-display-date">-</span></p>
-                            <p class="text-2xl font-bold mt-0.5">฿<span id="sum-total-sales">0.00</span></p>
+                <div id="summary-content" class="space-y-3">
+                    <p class="text-[11px] text-gray-500 font-semibold"><span id="sum-period-prefix">ยอดขายรวมวันที่</span> <span id="sum-display-date" class="text-[#1e3a8a] font-bold">-</span></p>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                            <p class="text-[11px] font-semibold text-gray-500">ยอดขายรวมสุทธิ</p>
+                            <p class="text-lg font-bold text-blue-700 mt-0.5"><span id="sum-total-sales">0.00</span></p>
                         </div>
-                        <span class="text-xs bg-white/15 border border-blue-300/40 px-2.5 py-1 rounded-full font-semibold"><span id="sum-receipt-count">0</span> บิล</span>
+                        <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                            <p class="text-[11px] font-semibold text-gray-500">รับเงินสด</p>
+                            <p class="text-lg font-bold text-green-600 mt-0.5"><span id="sum-cash">0.00</span></p>
+                        </div>
+                        <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                            <p class="text-[11px] font-semibold text-gray-500">รับเงินโอน</p>
+                            <p class="text-lg font-bold text-purple-600 mt-0.5"><span id="sum-transfer">0.00</span></p>
+                        </div>
+                        <div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm">
+                            <p class="text-[11px] font-semibold text-gray-500">ส่วนลดรวม</p>
+                            <p class="text-lg font-bold text-orange-500 mt-0.5"><span id="sum-discount">0.00</span></p>
+                        </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-2">
-                        <div class="bg-white rounded-xl border border-gray-200 p-3 text-center shadow-sm">
-                            <p class="text-[11px] font-semibold text-gray-500">เงินสด</p>
-                            <p class="text-sm font-bold text-green-700 mt-0.5">฿<span id="sum-cash">0.00</span></p>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-blue-50/70 rounded-xl border border-blue-100 px-3 py-2 flex items-center justify-between">
+                            <span class="text-gray-600 font-semibold">หน้าร้าน POS</span>
+                            <span class="font-bold text-blue-700" id="sum-pos-front">0.00</span>
                         </div>
-                        <div class="bg-white rounded-xl border border-gray-200 p-3 text-center shadow-sm">
-                            <p class="text-[11px] font-semibold text-gray-500">เงินโอน</p>
-                            <p class="text-sm font-bold text-blue-700 mt-0.5">฿<span id="sum-transfer">0.00</span></p>
+                        <div class="bg-green-50/70 rounded-xl border border-green-100 px-3 py-2 flex items-center justify-between">
+                            <span class="text-gray-600 font-semibold">LinePOS</span>
+                            <span class="font-bold text-green-700" id="sum-line-pos">0.00</span>
                         </div>
-                        <div class="bg-white rounded-xl border border-gray-200 p-3 text-center shadow-sm">
-                            <p class="text-[11px] font-semibold text-gray-500">ใบส่งของ</p>
-                            <p class="text-sm font-bold text-amber-700 mt-0.5">฿<span id="sum-delivery">0.00</span></p>
+                        <div class="bg-purple-50/70 rounded-xl border border-purple-100 px-3 py-2 flex items-center justify-between">
+                            <span class="text-gray-600 font-semibold">ใบส่งของ*</span>
+                            <span class="font-bold text-purple-700" id="sum-delivery">0.00</span>
+                        </div>
+                        <div class="bg-gray-100 rounded-xl border border-gray-200 px-3 py-2 flex items-center justify-between">
+                            <span class="text-gray-600 font-semibold">จำนวนบิล</span>
+                            <span class="font-bold text-gray-800"><span id="sum-receipt-count">0</span> บิล</span>
                         </div>
                     </div>
 
                     <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                         <div class="px-4 py-2.5 bg-blue-50 border-b border-blue-100">
-                            <h4 class="text-xs font-bold text-[#1e3a8a]"><i class="fas fa-trophy text-amber-500 mr-1.5"></i>จัดอันดับสินค้าขายดี 10 ลำดับ</h4>
+                            <h4 class="text-xs font-bold text-[#1e3a8a]"><i class="fas fa-trophy text-amber-500 mr-1.5"></i>สินค้าขายดี 10 อันดับ (Top 10)</h4>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-xs">
                                 <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
                                     <tr>
-                                        <th class="py-2 px-2 text-center w-12">ลำดับ</th>
+                                        <th class="py-2 px-2 text-center w-12">อันดับ</th>
                                         <th class="py-2 px-2 text-left">ชื่อสินค้า</th>
-                                        <th class="py-2 px-2 text-center w-16">จำนวน</th>
-                                        <th class="py-2 px-3 text-right w-24">ยอดเงิน</th>
+                                        <th class="py-2 px-2 text-center w-16">จำนวนขาย</th>
+                                        <th class="py-2 px-3 text-right w-24">ยอดขายรวม</th>
                                     </tr>
                                 </thead>
                                 <tbody id="sum-top-products-body" class="divide-y divide-gray-100">
-                                    <tr><td colspan="4" class="py-6 text-center text-gray-400">ไม่มีข้อมูลการขายในวันที่เลือก</td></tr>
+                                    <tr><td colspan="4" class="py-6 text-center text-gray-400">ไม่มีข้อมูลการขายในช่วงเวลาที่เลือก</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-[11px]">
+                                <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
+                                    <tr>
+                                        <th class="py-2 px-2 text-left">วันที่/เวลา</th>
+                                        <th class="py-2 px-2 text-left">ใบเสร็จ</th>
+                                        <th class="py-2 px-2 text-left">ลูกค้า</th>
+                                        <th class="py-2 px-2 text-center">ชำระด้วย</th>
+                                        <th class="py-2 px-2 text-right">ยอดสุทธิ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sum-receipts-body" class="divide-y divide-gray-100">
+                                    <tr><td colspan="5" class="py-6 text-center text-gray-400">ไม่มีรายการขายในช่วงเวลาที่เลือก</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -660,11 +709,13 @@
                             <span class="font-bold text-[#1e3a8a] text-sm">สรุปยอดนำส่ง (<span id="ho-display-date">-</span>)</span>
                             <span class="bg-blue-50 text-[#1e3a8a] px-2 py-0.5 rounded font-bold"><span id="ho-receipt-count">0</span> บิล</span>
                         </div>
-                        <div class="flex justify-between"><span>ยอดขายรวมสุทธิ</span><span class="font-bold text-green-700 text-sm">฿<span id="ho-total-sales">0.00</span></span></div>
+                        <div class="flex justify-between"><span>ยอดนำส่งสุทธิ</span><span class="font-bold text-green-700 text-sm">฿<span id="ho-total-sales">0.00</span></span></div>
                         <div class="flex justify-between"><span>ส่วนลดรวม</span><span class="font-semibold text-gray-700">฿<span id="ho-discount">0.00</span></span></div>
-                        <div class="flex justify-between"><span>เงินสด (ตามระบบ)</span><span class="font-bold text-green-700">฿<span id="ho-cash">0.00</span></span></div>
-                        <div class="flex justify-between"><span>เงินโอน</span><span class="font-bold text-blue-700">฿<span id="ho-transfer">0.00</span></span></div>
-                        <div class="flex justify-between"><span>ใบส่งของ</span><span class="font-bold text-amber-700">฿<span id="ho-delivery">0.00</span></span></div>
+                        <div class="flex justify-between"><span>รับเงินสด (ตามระบบ)</span><span class="font-bold text-green-700">฿<span id="ho-cash">0.00</span></span></div>
+                        <div class="flex justify-between"><span>รับเงินโอน</span><span class="font-bold text-purple-700">฿<span id="ho-transfer">0.00</span></span></div>
+                        <div class="flex justify-between"><span>ขายหน้าร้าน (POS)</span><span class="font-bold text-blue-700">฿<span id="ho-pos-front">0.00</span></span></div>
+                        <div class="flex justify-between"><span>ขายผ่าน LinePOS</span><span class="font-bold text-emerald-700">฿<span id="ho-line-pos">0.00</span></span></div>
+                        <div class="flex justify-between"><span>ใบส่งของ (ไม่รวมกองศิลปาชีพ)</span><span class="font-bold text-amber-700">฿<span id="ho-delivery">0.00</span></span></div>
                     </div>
 
                     <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm space-y-2.5">
@@ -2130,6 +2181,7 @@
                     action: 'submitDeliveryNote',
                     userId: staffProfile ? staffProfile.userId : '',
                     shippingMethod: document.getElementById('dn-method').value,
+                    paymentMethod: document.getElementById('dn-payment-method').value,
                     trackingNo: document.getElementById('dn-tracking').value.trim(),
                     recipientName: recipientName,
                     recipientPhone: normalizeThaiPhone(document.getElementById('dn-phone').value),
@@ -2190,7 +2242,7 @@
                             '<div class="min-w-0">' +
                                 '<p class="font-mono font-bold text-[#1e3a8a]">' + escapeHtml(dn.deliveryNo) + '</p>' +
                                 '<p class="text-gray-700 font-semibold mt-0.5 truncate">' + escapeHtml(dn.recipientName) + '</p>' +
-                                '<p class="text-[11px] text-gray-500">' + escapeHtml(dn.issueDate) + (dn.trackingNo ? ' • เลขพัสดุ/อ้างอิง: ' + escapeHtml(dn.trackingNo) : '') + '</p>' +
+                                '<p class="text-[11px] text-gray-500">' + escapeHtml(dn.issueDate) + ' • ' + escapeHtml(dn.paymentMethod || 'เงินโอน') + (dn.trackingNo ? ' • เลขพัสดุ: ' + escapeHtml(dn.trackingNo) : '') + '</p>' +
                             '</div>' +
                             '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ' + badgeClass + '">' + escapeHtml(dn.shippingMethod || 'นำส่งจากร้านค้า') + '</span>' +
                         '</div>' +
@@ -2295,10 +2347,14 @@
                 '📊 ' + titleText + ' - ' + CONFIG.SHOP_NAME,
                 '📅 ' + dateLabel + ': ' + (d.displayDate || d.date) + ' (' + (d.receiptCount || 0) + ' บิล)',
                 '------------------------------',
-                '💰 ยอดขายรวมทั้งหมด: ฿' + formatMoney(d.totalSales),
-                '• เงินสด: ฿' + formatMoney(d.cashTotal),
-                '• เงินโอน: ฿' + formatMoney(d.transferTotal),
-                '• ใบส่งของ: ฿' + formatMoney(d.deliveryNoteTotal)
+                '💰 ยอดขายรวมสุทธิ: ฿' + formatMoney(d.totalSales),
+                '• รับเงินสด: ฿' + formatMoney(d.cashTotal),
+                '• รับเงินโอน: ฿' + formatMoney(d.transferTotal),
+                '• ส่วนลดรวม: ฿' + formatMoney(d.totalDiscount),
+                '------------------------------',
+                '• หน้าร้าน POS: ฿' + formatMoney(d.posFrontTotal),
+                '• LinePOS: ฿' + formatMoney(d.linePosTotal),
+                '• ใบส่งของ*: ฿' + formatMoney(d.deliveryNoteTotal)
             ];
             const tops = Array.isArray(d.topProducts) ? d.topProducts : [];
             if (tops.length > 0) {
@@ -2347,6 +2403,9 @@
                 document.getElementById('sum-receipt-count').innerText = res.receiptCount || 0;
                 document.getElementById('sum-cash').innerText = formatMoney(res.cashTotal);
                 document.getElementById('sum-transfer').innerText = formatMoney(res.transferTotal);
+                document.getElementById('sum-discount').innerText = formatMoney(res.totalDiscount);
+                document.getElementById('sum-pos-front').innerText = formatMoney(res.posFrontTotal);
+                document.getElementById('sum-line-pos').innerText = formatMoney(res.linePosTotal);
                 document.getElementById('sum-delivery').innerText = formatMoney(res.deliveryNoteTotal);
 
                 const tbody = document.getElementById('sum-top-products-body');
@@ -2356,12 +2415,30 @@
                 } else {
                     tbody.innerHTML = tops.map(p =>
                         '<tr>' +
-                            '<td class="py-2 px-2 text-center font-bold ' + (p.rank <= 3 ? 'text-amber-600' : 'text-gray-600') + '">' + p.rank + '</td>' +
+                            '<td class="py-2 px-2 text-center font-bold ' + (p.rank <= 3 ? 'text-blue-700' : 'text-gray-600') + '">' + p.rank + '</td>' +
                             '<td class="py-2 px-2 text-gray-800 font-semibold">' + escapeHtml(p.name) + '</td>' +
-                            '<td class="py-2 px-2 text-center font-bold text-[#1e3a8a]">' + p.qty + '</td>' +
-                            '<td class="py-2 px-3 text-right font-bold text-green-700">฿' + formatMoney(p.amount) + '</td>' +
+                            '<td class="py-2 px-2 text-center font-bold text-gray-800">' + p.qty + '</td>' +
+                            '<td class="py-2 px-3 text-right font-bold text-blue-700">' + formatMoney(p.amount) + ' ฿</td>' +
                         '</tr>'
                     ).join('');
+                }
+
+                const rcptBody = document.getElementById('sum-receipts-body');
+                const rcpts = Array.isArray(res.receipts) ? res.receipts : [];
+                if (rcptBody) {
+                    if (rcpts.length === 0) {
+                        rcptBody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-gray-400">ไม่มีรายการขายในช่วงเวลาที่เลือก</td></tr>';
+                    } else {
+                        rcptBody.innerHTML = rcpts.map(r =>
+                            '<tr>' +
+                                '<td class="py-2 px-2 text-gray-500 whitespace-nowrap">' + escapeHtml(r.date || '-') + '</td>' +
+                                '<td class="py-2 px-2 font-mono font-semibold text-gray-800 whitespace-nowrap">' + escapeHtml(r.receiptNo) + '</td>' +
+                                '<td class="py-2 px-2 text-gray-800">' + escapeHtml(r.customer || 'ลูกค้าทั่วไป') + '</td>' +
+                                '<td class="py-2 px-2 text-center text-gray-700 whitespace-nowrap">' + escapeHtml(r.method || '-') + '</td>' +
+                                '<td class="py-2 px-2 text-right font-bold text-blue-700 whitespace-nowrap">' + formatMoney(r.netTotal) + '</td>' +
+                            '</tr>'
+                        ).join('');
+                    }
                 }
             } catch (err) {
                 showToast('เกิดข้อผิดพลาด: ' + err.message);
@@ -2404,6 +2481,8 @@
                 document.getElementById('ho-discount').innerText = formatMoney(res.totalDiscount);
                 document.getElementById('ho-cash').innerText = formatMoney(res.cashTotal);
                 document.getElementById('ho-transfer').innerText = formatMoney(res.transferTotal);
+                document.getElementById('ho-pos-front').innerText = formatMoney(res.posFrontTotal);
+                document.getElementById('ho-line-pos').innerText = formatMoney(res.linePosTotal);
                 document.getElementById('ho-delivery').innerText = formatMoney(res.deliveryNoteTotal);
                 document.getElementById('ho-actual-cash').value = (Number(res.cashTotal) || 0).toFixed(2);
                 updateHandoverDiff();
