@@ -263,12 +263,18 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-600 mb-1.5">วิธีชำระเงิน</label>
-                        <div class="grid grid-cols-2 gap-2.5">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" id="pay-transfer" onclick="selectPayment('เงินโอน')" class="py-2.5 rounded-lg border border-gray-300 bg-white text-gray-600 font-bold text-sm transition">
+                                <i class="fas fa-university mr-1.5"></i> เงินโอน
+                            </button>
                             <button type="button" id="pay-cash" onclick="selectPayment('เงินสด')" class="py-2.5 rounded-lg border-2 border-[#1e3a8a] bg-blue-50 text-[#1e3a8a] font-bold text-sm transition">
                                 <i class="fas fa-money-bill-wave mr-1.5"></i> เงินสด
                             </button>
-                            <button type="button" id="pay-transfer" onclick="selectPayment('เงินโอน')" class="py-2.5 rounded-lg border border-gray-300 bg-white text-gray-600 font-bold text-sm transition">
-                                <i class="fas fa-university mr-1.5"></i> เงินโอน
+                            <button type="button" id="pay-credit" onclick="selectPayment('เครดิต')" class="py-2.5 rounded-lg border border-gray-300 bg-white text-gray-600 font-bold text-sm transition">
+                                <i class="fas fa-credit-card mr-1.5"></i> เครดิต
+                            </button>
+                            <button type="button" id="pay-pending" onclick="selectPayment('รอชำระเงิน')" class="py-2.5 rounded-lg border border-gray-300 bg-white text-gray-600 font-bold text-sm transition">
+                                <i class="fas fa-clock mr-1.5"></i> รอชำระเงิน
                             </button>
                         </div>
                     </div>
@@ -377,9 +383,9 @@
                         <div>
                             <label class="block text-xs font-bold text-gray-600 mb-1">ช่องทางจัดส่ง *</label>
                             <select id="dn-method" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
-                                <option value="นำส่งจากร้านค้า">นำส่งจากร้านค้า</option>
-                                <option value="ไปรษณีย์ไทย (EMS)">ไปรษณีย์ไทย (EMS)</option>
-                                <option value="ไปรษณีย์ไทย (ลงทะเบียน)">ไปรษณีย์ไทย (ลงทะเบียน)</option>
+                                <option value="รับหน้าร้าน">รับหน้าร้าน</option>
+                                <option value="ไปรษณีย์">ไปรษณีย์</option>
+                                <option value="จัดส่งโดยเจ้าหน้าที่">จัดส่งโดยเจ้าหน้าที่</option>
                                 <option value="ขนส่งเอกชน">ขนส่งเอกชน</option>
                             </select>
                         </div>
@@ -388,7 +394,7 @@
                             <select id="dn-payment-method" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                                 <option value="เงินโอน">เงินโอน</option>
                                 <option value="เงินสด">เงินสด</option>
-                                <option value="บัตรเครดิต">บัตรเครดิต</option>
+                                <option value="เครดิต">เครดิต</option>
                                 <option value="รอชำระเงิน">รอชำระเงิน</option>
                             </select>
                         </div>
@@ -407,6 +413,10 @@
                         <label class="block text-xs font-bold text-gray-600 mb-1">ชื่อผู้รับ / ลูกค้า *</label>
                         <input type="text" id="dn-name" autocomplete="off" oninput="filterDnCustomerSuggestions()" onfocus="filterDnCustomerSuggestions()" placeholder="ระบุชื่อ-สกุล หรือหน่วยงาน" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                         <div id="dn-customer-suggestions" class="hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-44 overflow-y-auto z-50 divide-y divide-gray-100"></div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">ผู้ติดต่อ</label>
+                        <input type="text" id="dn-contact" placeholder="ระบุชื่อผู้ติดต่อ (บันทึกในชีท Customers)" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-600 mb-1">เบอร์โทรศัพท์</label>
@@ -441,9 +451,14 @@
                     <div id="dn-cart-list" class="space-y-2 text-xs">
                         <div class="py-4 text-center text-gray-400">ยังไม่มีรายการสินค้า</div>
                     </div>
-                    <button type="button" onclick="submitDeliveryNoteForm()" id="btn-submit-dn" class="w-full py-3 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-xl font-bold text-sm shadow transition mt-1">
-                        <i class="fas fa-save mr-1.5"></i> บันทึกใบส่งของ
-                    </button>
+                    <div class="flex gap-2 mt-1">
+                        <button type="button" onclick="cancelEditDeliveryNote()" id="btn-cancel-edit-dn" class="hidden px-3.5 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl font-bold text-xs transition flex-shrink-0">
+                            ยกเลิกแก้ไข
+                        </button>
+                        <button type="button" onclick="submitDeliveryNoteForm()" id="btn-submit-dn" class="flex-1 py-3 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-xl font-bold text-sm shadow transition">
+                            <i class="fas fa-save mr-1.5"></i> บันทึกใบส่งของ
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -1320,15 +1335,18 @@
 
         function selectPayment(method) {
             selectedPayment = method;
-            const cashBtn = document.getElementById('pay-cash');
-            const transBtn = document.getElementById('pay-transfer');
-            if (method === 'เงินสด') {
-                cashBtn.className = 'py-2.5 rounded-lg border-2 border-[#1e3a8a] bg-blue-50 text-[#1e3a8a] font-bold text-sm transition';
-                transBtn.className = 'py-2.5 rounded-lg border border-gray-300 bg-white text-gray-600 font-bold text-sm transition';
-            } else {
-                transBtn.className = 'py-2.5 rounded-lg border-2 border-[#1e3a8a] bg-blue-50 text-[#1e3a8a] font-bold text-sm transition';
-                cashBtn.className = 'py-2.5 rounded-lg border border-gray-300 bg-white text-gray-600 font-bold text-sm transition';
-            }
+            const activeCls = 'py-2.5 rounded-lg border-2 border-[#1e3a8a] bg-blue-50 text-[#1e3a8a] font-bold text-sm transition';
+            const idleCls = 'py-2.5 rounded-lg border border-gray-300 bg-white text-gray-600 font-bold text-sm transition';
+            const map = {
+                'เงินโอน': 'pay-transfer',
+                'เงินสด': 'pay-cash',
+                'เครดิต': 'pay-credit',
+                'รอชำระเงิน': 'pay-pending'
+            };
+            Object.keys(map).forEach(k => {
+                const el = document.getElementById(map[k]);
+                if (el) el.className = (k === method) ? activeCls : idleCls;
+            });
         }
 
         // ==================== ยืนยันการขาย & ออกใบเสร็จ ====================
@@ -1381,7 +1399,7 @@
                     return;
                 }
 
-                productQueryCache.clear();
+                productQueryCache.clear(); clearClientReportCaches();
                 if (payload.customerName && payload.customerName !== 'ลูกค้าทั่วไป') {
                     refreshCustomerCache();
                 }
@@ -2014,6 +2032,14 @@
         let deliveryCart = [];
         let deliverySearchResults = [];
         let cachedDeliveryNotes = [];
+        let editingDeliveryNo = '';
+        let clientSummaryCache = {};
+        let clientDnCache = { ts: 0, data: null };
+
+        function clearClientReportCaches() {
+            clientSummaryCache = {};
+            clientDnCache = { ts: 0, data: null };
+        }
 
         function openDeliveryNotesModal() {
             const shipInput = document.getElementById('dn-ship-date');
@@ -2159,6 +2185,73 @@
             });
         }
 
+        function resetDeliveryNoteForm() {
+            editingDeliveryNo = '';
+            document.getElementById('dn-method').value = 'รับหน้าร้าน';
+            document.getElementById('dn-payment-method').value = 'เงินโอน';
+            document.getElementById('dn-tracking').value = '';
+            document.getElementById('dn-name').value = '';
+            document.getElementById('dn-contact').value = '';
+            document.getElementById('dn-phone').value = '';
+            document.getElementById('dn-address').value = '';
+            document.getElementById('dn-note').value = '';
+            document.getElementById('dn-ship-date').value = getTodayIsoLocal();
+            deliveryCart = [];
+            renderDeliveryCart();
+            document.getElementById('btn-cancel-edit-dn').classList.add('hidden');
+            document.getElementById('btn-submit-dn').innerHTML = '<i class="fas fa-save mr-1.5"></i> บันทึกใบส่งของ';
+        }
+
+        function cancelEditDeliveryNote() {
+            resetDeliveryNoteForm();
+            showToast('ยกเลิกการแก้ไขแล้ว');
+        }
+
+        function editDeliveryNote(idx) {
+            const dn = cachedDeliveryNotes[idx];
+            if (!dn) return;
+            editingDeliveryNo = dn.deliveryNo;
+            const methodEl = document.getElementById('dn-method');
+            const payEl = document.getElementById('dn-payment-method');
+            if (methodEl) {
+                const mVal = dn.shippingMethod || 'รับหน้าร้าน';
+                if (!Array.from(methodEl.options).some(o => o.value === mVal)) {
+                    const opt = document.createElement('option');
+                    opt.value = mVal; opt.textContent = mVal;
+                    methodEl.appendChild(opt);
+                }
+                methodEl.value = mVal;
+            }
+            if (payEl) {
+                const pVal = dn.paymentMethod || 'เงินโอน';
+                if (!Array.from(payEl.options).some(o => o.value === pVal)) {
+                    const opt = document.createElement('option');
+                    opt.value = pVal; opt.textContent = pVal;
+                    payEl.appendChild(opt);
+                }
+                payEl.value = pVal;
+            }
+            document.getElementById('dn-tracking').value = dn.trackingNo || '';
+            document.getElementById('dn-ship-date').value = dn.shipDate || getTodayIsoLocal();
+            document.getElementById('dn-name').value = dn.recipientName || '';
+            document.getElementById('dn-contact').value = dn.contactPerson || '';
+            document.getElementById('dn-phone').value = normalizeThaiPhone(dn.recipientPhone || '');
+            document.getElementById('dn-address').value = dn.recipientAddress || '';
+            document.getElementById('dn-note').value = dn.note || '';
+            deliveryCart = (dn.items || []).map(it => ({
+                id: it.id || '',
+                name: it.name || '',
+                price: Number(it.price) || 0,
+                unit: it.unit || 'ชิ้น',
+                qty: Number(it.qty) || 1
+            }));
+            renderDeliveryCart();
+            document.getElementById('btn-cancel-edit-dn').classList.remove('hidden');
+            document.getElementById('btn-submit-dn').innerHTML = '<i class="fas fa-save mr-1.5"></i> บันทึกการแก้ไข (' + escapeHtml(dn.deliveryNo) + ')';
+            switchDeliveryTab('create');
+            showToast('กำลังแก้ไขใบส่งของ ' + dn.deliveryNo);
+        }
+
         async function submitDeliveryNoteForm() {
             const recipientName = document.getElementById('dn-name').value.trim();
             if (!recipientName) {
@@ -2177,13 +2270,16 @@
             btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังบันทึก...';
 
             try {
+                const isEdit = Boolean(editingDeliveryNo);
                 const payload = {
-                    action: 'submitDeliveryNote',
+                    action: isEdit ? 'updateDeliveryNote' : 'submitDeliveryNote',
+                    deliveryNo: editingDeliveryNo || '',
                     userId: staffProfile ? staffProfile.userId : '',
                     shippingMethod: document.getElementById('dn-method').value,
                     paymentMethod: document.getElementById('dn-payment-method').value,
                     trackingNo: document.getElementById('dn-tracking').value.trim(),
                     recipientName: recipientName,
+                    contactPerson: document.getElementById('dn-contact').value.trim(),
                     recipientPhone: normalizeThaiPhone(document.getElementById('dn-phone').value),
                     recipientAddress: document.getElementById('dn-address').value.trim(),
                     shipDate: document.getElementById('dn-ship-date').value || getTodayIsoLocal(),
@@ -2195,22 +2291,20 @@
                     showToast(res.error || 'บันทึกใบส่งของไม่สำเร็จ');
                     return;
                 }
-                showToast('บันทึกใบส่งของ ' + res.deliveryNote.deliveryNo + ' เรียบร้อย');
-                // ล้างฟอร์ม
-                document.getElementById('dn-tracking').value = '';
-                document.getElementById('dn-name').value = '';
-                document.getElementById('dn-phone').value = '';
-                document.getElementById('dn-address').value = '';
-                document.getElementById('dn-note').value = '';
-                deliveryCart = [];
-                renderDeliveryCart();
+                showToast((isEdit ? 'แก้ไขใบส่งของ ' : 'บันทึกใบส่งของ ') + res.deliveryNote.deliveryNo + ' เรียบร้อย');
+                clearClientReportCaches();
+                resetDeliveryNoteForm();
                 refreshCustomerCache();
                 switchDeliveryTab('history');
             } catch (err) {
                 showToast('บันทึกผิดพลาด: ' + err.message);
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = origHtml;
+                if (!editingDeliveryNo) {
+                    btn.innerHTML = '<i class="fas fa-save mr-1.5"></i> บันทึกใบส่งของ';
+                } else {
+                    btn.innerHTML = origHtml;
+                }
             }
         }
 
@@ -2220,7 +2314,13 @@
             listEl.innerHTML = '<div class="py-8 text-center text-gray-400"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดประวัติใบส่งของ...</div>';
 
             try {
-                const res = await callGasApi({ action: 'getDeliveryNotes', query: query });
+                let res;
+                if (!query && clientDnCache.data && (Date.now() - clientDnCache.ts) < 30000) {
+                    res = clientDnCache.data;
+                } else {
+                    res = await callGasApi({ action: 'getDeliveryNotes', query: query });
+                    if (!query && res && res.ok) clientDnCache = { ts: Date.now(), data: res };
+                }
                 if (!res.ok) {
                     listEl.innerHTML = '<div class="py-8 text-center text-red-500">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
                     return;
@@ -2250,9 +2350,14 @@
                             '<span>' + (dn.items ? dn.items.length : 0) + ' รายการ</span>' +
                             '<span class="font-bold text-green-700">฿' + formatMoney(dn.totalValue || 0) + '</span>' +
                         '</div>' +
-                        '<button type="button" onclick="downloadDeliveryNotePdf(' + idx + ')" class="w-full py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition">' +
-                            '<i class="fas fa-file-pdf mr-1"></i> PDF ใบส่งของ' +
-                        '</button>';
+                        '<div class="flex gap-2">' +
+                            '<button type="button" onclick="editDeliveryNote(' + idx + ')" class="flex-1 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#1e3a8a] border border-blue-200 rounded-lg font-bold text-[11px] transition">' +
+                                '<i class="fas fa-edit mr-1"></i> แก้ไข' +
+                            '</button>' +
+                            '<button type="button" onclick="downloadDeliveryNotePdf(' + idx + ')" class="flex-1 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition">' +
+                                '<i class="fas fa-file-pdf mr-1"></i> PDF ใบส่งของ' +
+                            '</button>' +
+                        '</div>';
                     listEl.appendChild(card);
                 });
             } catch (err) {
@@ -2385,7 +2490,12 @@
             content.classList.add('hidden');
 
             try {
-                const res = await callGasApi({ action: 'getSalesSummary', date: dateVal, period: currentSummaryPeriod });
+                const sumKey = currentSummaryPeriod + ':' + dateVal;
+                const cachedEntry = clientSummaryCache[sumKey];
+                const res = (cachedEntry && (Date.now() - cachedEntry.ts) < 30000)
+                    ? cachedEntry.data
+                    : await callGasApi({ action: 'getSalesSummary', date: dateVal, period: currentSummaryPeriod });
+                if (res && res.ok) clientSummaryCache[sumKey] = { ts: Date.now(), data: res };
                 if (!res.ok) {
                     showToast(res.error || 'ดึงข้อมูลสรุปยอดขายไม่สำเร็จ');
                     return;
@@ -2978,8 +3088,10 @@
                 btn.className = 'w-full px-3 py-2 text-left hover:bg-blue-50 transition';
                 btn.onclick = () => {
                     input.value = c.name || '';
+                    const contactEl = document.getElementById('dn-contact');
                     const phoneEl = document.getElementById('dn-phone');
                     const addrEl = document.getElementById('dn-address');
+                    if (contactEl && c.contactPerson) contactEl.value = c.contactPerson;
                     if (phoneEl && c.phone) phoneEl.value = normalizeThaiPhone(c.phone);
                     if (addrEl && c.address) addrEl.value = c.address;
                     box.classList.add('hidden');
