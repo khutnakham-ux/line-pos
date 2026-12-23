@@ -690,9 +690,12 @@
                     </div>
                 </div>
             </div>
-            <div class="p-4 bg-white border-t border-gray-200 safe-bottom">
-                <button type="button" onclick="copySalesSummaryText()" class="w-full py-2.5 bg-[#06C755] hover:bg-[#05b34c] text-white rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center">
-                    <i class="fab fa-line text-base mr-1.5"></i> คัดลอกสรุปยอดขายส่ง LINE
+            <div class="p-4 bg-white border-t border-gray-200 safe-bottom grid grid-cols-2 gap-2">
+                <button type="button" onclick="copySalesSummaryText()" class="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center">
+                    <i class="fas fa-copy text-sm mr-1.5"></i> คัดลอกสรุปยอด
+                </button>
+                <button type="button" id="btn-send-summary-line" onclick="sendSalesSummaryToLine()" class="w-full py-2.5 bg-[#06C755] hover:bg-[#05b34c] text-white rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center">
+                    <i class="fab fa-line text-base mr-1.5"></i> ส่งไลน์
                 </button>
             </div>
         </div>
@@ -2470,6 +2473,54 @@
                 });
             }
             copyToClipboard(lines.join('\n'), 'คัดลอกสรุปยอดขายส่ง LINE แล้ว');
+        }
+
+        async function sendSalesSummaryToLine() {
+            if (!currentSalesSummaryData) {
+                showToast('กรุณาเลือกช่วงเวลาและดูยอดขายก่อนส่งไลน์');
+                return;
+            }
+            if (!staffProfile || !staffProfile.userId) {
+                showToast('ไม่พบข้อมูลผู้ใช้งาน LINE Staff');
+                return;
+            }
+            const btn = document.getElementById('btn-send-summary-line');
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-70', 'cursor-not-allowed');
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังส่ง...';
+            }
+            try {
+                const today = getTodayIsoLocal();
+                let dateVal = today;
+                if (currentSummaryPeriod === 'month') {
+                    dateVal = document.getElementById('summary-month-input').value || today.slice(0, 7);
+                } else if (currentSummaryPeriod === 'year') {
+                    dateVal = document.getElementById('summary-year-input').value || today.slice(0, 4);
+                } else {
+                    dateVal = document.getElementById('summary-date-input').value || today;
+                }
+                const res = await callGasApi({
+                    action: 'sendSalesSummaryLine',
+                    userId: staffProfile.userId,
+                    date: dateVal,
+                    period: currentSummaryPeriod || 'day'
+                });
+                if (!res || !res.ok) {
+                    showToast((res && res.error) ? res.error : 'ส่งสรุปยอดขายทาง LINE ไม่สำเร็จ');
+                    return;
+                }
+                showToast('ส่งสรุปยอดขายแจ้งเตือน LINE Staff เรียบร้อยแล้ว');
+            } catch (err) {
+                showToast('ส่งแจ้งเตือนไม่สำเร็จ: ' + (err.message || err));
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-70', 'cursor-not-allowed');
+                    btn.innerHTML = origHtml;
+                }
+            }
         }
 
         async function loadSalesSummary() {
