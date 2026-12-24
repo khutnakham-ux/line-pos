@@ -1141,23 +1141,18 @@
         </div>
     </div>
 
-    <!-- ==================== Modal แจ้งเตือนสินค้าใกล้หมด (ครั้งแรกของวัน) ==================== -->
+    <!-- ==================== Modal แจ้งเตือนเมื่อเข้าระบบ (สินค้าใกล้หมด + ออเดอร์ใกล้ครบกำหนด) ==================== -->
     <div id="modal-low-stock-alert" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-        <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl border border-gray-200">
-            <div class="bg-[#1e3a8a] text-white px-5 py-3.5 flex items-center justify-between border-b-4 border-red-500">
-                <h3 class="font-bold text-sm flex items-center"><i class="fas fa-bell mr-2 text-amber-300"></i>แจ้งเตือนสินค้าใกล้หมด/สินค้าหมด</h3>
+        <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl border border-gray-200 flex flex-col max-h-[88vh]">
+            <div class="bg-[#1e3a8a] text-white px-5 py-3.5 flex items-center justify-between border-b-4 border-red-500 shrink-0">
+                <h3 class="font-bold text-sm flex items-center"><i class="fas fa-bell mr-2 text-amber-300"></i>แจ้งเตือนเมื่อเข้าระบบ</h3>
                 <button type="button" onclick="closeLowStockAlertModal()" class="text-blue-200 hover:text-white"><i class="fas fa-times"></i></button>
             </div>
-            <div class="p-5 text-center space-y-3">
-                <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl">
-                    <i class="fas fa-exclamation-triangle"></i>
-                </div>
-                <div class="font-bold text-red-800 text-sm">มีรายการสินค้าใกล้หมด/สินค้าหมด</div>
-                <p id="lp-low-stock-alert-text" class="text-xs text-gray-700 leading-relaxed"></p>
-                <div class="flex gap-2 pt-2">
-                    <button type="button" onclick="closeLowStockAlertModal()" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold">รับทราบ</button>
-                    <button type="button" onclick="closeLowStockAlertModal(); openMinStockReportModal();" class="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold">ดูสรุปสินค้าใกล้หมด</button>
-                </div>
+            <div id="lp-login-alerts-body" class="p-4 space-y-3 overflow-y-auto">
+                <!-- เติมรายการแจ้งเตือนสินค้าใกล้หมด และออเดอร์ใกล้ครบกำหนดอัตโนมัติ -->
+            </div>
+            <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex justify-end shrink-0">
+                <button type="button" onclick="closeLowStockAlertModal()" class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-xl text-xs font-bold">รับทราบ</button>
             </div>
         </div>
     </div>
@@ -3557,18 +3552,105 @@
             if (!staffProfile || !staffProfile.userId) return;
             const today = getTodayIsoLocal();
             const lsKey = 'line_pos_low_stock_alert_' + staffProfile.userId;
+            let lowStockShownToday = false;
             try {
-                if (localStorage.getItem(lsKey) === today) return;
+                lowStockShownToday = (localStorage.getItem(lsKey) === today);
             } catch (e) {}
 
             try {
-                const res = await callGasApi({ action: 'getMinStockReport' });
-                if (res && res.ok && Number(res.count || 0) > 0) {
-                    const outText = Number(res.outOfStockCount || 0) > 0 ? ` (สินค้าหมด ${res.outOfStockCount} รายการ)` : '';
-                    document.getElementById('lp-low-stock-alert-text').innerHTML =
-                        `มีสินค้าใกล้หมด <strong class="text-red-700">${res.count}</strong> รายการ${outText}<br>กรุณาตรวจสอบที่เมนู <strong>สรุปสินค้าใกล้หมด</strong>`;
-                    document.getElementById('modal-low-stock-alert').classList.remove('hidden');
+                const [stockRes, orderRes] = await Promise.all([
+                    lowStockShownToday ? Promise.resolve(null) : callGasApi({ action: 'getMinStockReport' }).catch(() => null),
+                    callGasApi({ action: 'getOrders' }).catch(() => null)
+                ]);
+
+                const sections = [];
+
+                // 1) แจ้งเตือนสินค้าใกล้หมด/สินค้าหมด (ครั้งแรกของวัน)
+                if (stockRes && stockRes.ok && Number(stockRes.count || 0) > 0) {
+                    const outText = Number(stockRes.outOfStockCount || 0) > 0
+                        ? ` (สินค้าหมด ${stockRes.outOfStockCount} รายการ)`
+                        : '';
+                    sections.push(`
+                        <div class="bg-red-50 border border-red-200 rounded-xl p-3.5 space-y-2">
+                            <div class="flex items-start gap-2.5">
+                                <div class="w-9 h-9 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 text-sm">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-bold text-red-800 text-xs">มีรายการสินค้าใกล้หมด/สินค้าหมด</div>
+                                    <p class="text-xs text-gray-700 leading-relaxed mt-0.5">
+                                        มีสินค้าใกล้หมด <strong class="text-red-700">${stockRes.count}</strong> รายการ${outText}<br>กรุณาตรวจสอบที่เมนู <strong>สรุปสินค้าใกล้หมด</strong>
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="closeLowStockAlertModal(); openMinStockReportModal();" class="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold">
+                                    <i class="fas fa-clipboard-list mr-1"></i>ดูสรุปสินค้าใกล้หมด
+                                </button>
+                            </div>
+                        </div>
+                    `);
                     try { localStorage.setItem(lsKey, today); } catch (e) {}
+                }
+
+                // 2) แจ้งเตือนออเดอร์ใกล้ถึงกำหนดส่ง (ก่อนกำหนด ≤ 7 วัน หรือเกินกำหนด และยังไม่นำส่งแล้ว/จัดส่งแล้ว)
+                const dueOrders = (orderRes && orderRes.ok && Array.isArray(orderRes.orders))
+                    ? orderRes.orders.filter(o => o.isDueSoon)
+                    : [];
+
+                if (dueOrders.length > 0) {
+                    const maxShow = 6;
+                    const itemsHtml = dueOrders.slice(0, maxShow).map(o => {
+                        const badgeText = o.daysLeft < 0
+                            ? `เกิน ${Math.abs(o.daysLeft)} วัน`
+                            : (o.daysLeft === 0 ? 'ครบกำหนดวันนี้' : `อีก ${o.daysLeft} วัน`);
+                        const badgeClass = o.daysLeft <= 0
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-amber-100 text-amber-800';
+                        return `
+                            <div class="bg-white border border-amber-200 rounded-lg px-2.5 py-2 text-[11px] flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-gray-800 truncate">${escapeHtml(o.orderNo)} • ${escapeHtml(o.customerName)}</div>
+                                    <div class="text-gray-600 truncate">${escapeHtml(o.productDisplay)}</div>
+                                    <div class="text-[10px] text-gray-500 mt-0.5">กำหนดส่ง: ${escapeHtml(o.dueDate || '-')} • สถานะ: ${escapeHtml(o.status || '-')}</div>
+                                </div>
+                                <span class="px-1.5 py-0.5 rounded font-bold text-[10px] whitespace-nowrap shrink-0 ${badgeClass}">${badgeText}</span>
+                            </div>
+                        `;
+                    }).join('');
+                    const moreNote = dueOrders.length > maxShow
+                        ? `<div class="text-[11px] text-amber-800 text-center pt-1">และอีก ${dueOrders.length - maxShow} รายการ...</div>`
+                        : '';
+
+                    sections.push(`
+                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-2">
+                            <div class="flex items-start gap-2.5">
+                                <div class="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 text-sm">
+                                    <i class="fas fa-clock"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-bold text-amber-900 text-xs">มีออเดอร์ใกล้ถึงกำหนดส่ง (${dueOrders.length} รายการ)</div>
+                                    <p class="text-[11px] text-amber-800 mt-0.5">แจ้งเตือนล่วงหน้า 7 วัน จนกว่าสถานะจะเปลี่ยนเป็น <strong>นำส่งแล้ว</strong></p>
+                                </div>
+                            </div>
+                            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                                ${itemsHtml}
+                                ${moreNote}
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="closeLowStockAlertModal(); openOrderModal('list', 'due_soon');" class="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold">
+                                    <i class="fas fa-clipboard-check mr-1"></i>จัดการออเดอร์
+                                </button>
+                            </div>
+                        </div>
+                    `);
+                }
+
+                if (sections.length > 0) {
+                    const bodyEl = document.getElementById('lp-login-alerts-body');
+                    if (bodyEl) bodyEl.innerHTML = sections.join('');
+                    const modalEl = document.getElementById('modal-low-stock-alert');
+                    if (modalEl) modalEl.classList.remove('hidden');
                 }
             } catch (err) {}
         }
@@ -3723,10 +3805,14 @@
         let lpOrderCustomersCache = [];
         let lpOrdersListCache = [];
 
-        async function openOrderModal(initialTab) {
+        async function openOrderModal(initialTab, statusFilter) {
             document.getElementById('modal-manage-order').classList.remove('hidden');
             if (!document.getElementById('lp-order-date').value) {
                 document.getElementById('lp-order-date').value = getTodayIsoLocal();
+            }
+            const filterEl = document.getElementById('lp-order-filter');
+            if (filterEl && typeof statusFilter === 'string') {
+                filterEl.value = statusFilter;
             }
             switchOrderTab(initialTab || 'form');
             await Promise.all([loadLpOrderMeta(), loadLpOrderCustomers(), loadLpOrdersList()]);
