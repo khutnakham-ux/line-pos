@@ -957,8 +957,11 @@
                             <label class="block text-[11px] font-semibold text-gray-700 mb-1">รหัสสินค้า / ชื่อสินค้า *</label>
                             <input type="text" id="lp-order-product-input" required autocomplete="off" oninput="onLpOrderProductInput()" onfocus="onLpOrderProductInput()" placeholder="พิมพ์รหัสสินค้าหรือชื่อสินค้า..." class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
                             <div id="lp-order-product-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-gray-300 rounded-lg shadow-xl max-h-48 overflow-y-auto z-50"></div>
-                            <div id="lp-order-product-notfound" class="hidden mt-1.5 px-2.5 py-1.5 bg-red-50 border border-red-200 rounded-lg text-[11px] text-red-700">
-                                <i class="fas fa-exclamation-circle mr-1"></i> ไม่พบข้อมูลสินค้านี้ในชีท Data กรุณาไปเพิ่มข้อมูลสินค้าใหม่ก่อน
+                            <div id="lp-order-product-notfound" class="hidden mt-1.5 px-2.5 py-2 bg-red-50 border border-red-200 rounded-lg text-[11px] text-red-700 flex items-center justify-between gap-2">
+                                <span><i class="fas fa-exclamation-circle mr-1"></i> ไม่พบข้อมูลสินค้านี้ในระบบ (ชีท Data) กรุณาเพิ่มสินค้าใหม่ก่อนทำออเดอร์</span>
+                                <button type="button" onclick="openLpAddProductModal()" class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] whitespace-nowrap shrink-0 shadow-sm">
+                                    <i class="fas fa-plus mr-1"></i>เพิ่มสินค้าใหม่
+                                </button>
                             </div>
                         </div>
                         <div class="grid grid-cols-2 gap-2.5">
@@ -1150,6 +1153,128 @@
                 <button type="button" id="btn-save-lp-perms" onclick="saveLineStaffPermissions()" class="px-5 py-2.5 bg-[#06C755] hover:bg-[#05b34c] text-white rounded-xl text-xs font-bold shadow-sm">
                     <i class="fas fa-save mr-1"></i> บันทึกสิทธิ์การใช้งาน
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Modal เพิ่มสินค้าใหม่ (รูปแบบเดียวกับระบบจัดการสินค้า) ==================== -->
+    <div id="modal-lp-add-product" class="hidden fixed inset-0 bg-black/65 z-50 flex items-end sm:items-center justify-center backdrop-blur-sm">
+        <div class="bg-white w-full max-w-2xl rounded-t-2xl sm:rounded-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="bg-[#1e3a8a] text-white px-5 py-3.5 flex items-center justify-between border-b-4 border-[#3b82f6] shrink-0">
+                <h3 class="font-bold text-base flex items-center"><i class="fas fa-plus-circle mr-2 text-green-400"></i>เพิ่มสินค้าใหม่เข้าระบบ</h3>
+                <button type="button" onclick="closeLpAddProductModal()" class="text-blue-200 hover:text-white text-xl"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 sm:p-5 overflow-y-auto flex-grow bg-gray-50 safe-bottom">
+                <form id="lp-add-product-form" onsubmit="submitLpNewProduct(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-gray-700">รหัสสินค้า (สร้างอัตโนมัติ) *</label>
+                            <input type="text" id="lp-add-id" readonly required class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-gray-200 text-[#1e3a8a] font-bold cursor-not-allowed font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-gray-700">ชื่อสินค้า *</label>
+                            <input type="text" id="lp-add-name" required class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-[#3b82f6]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-gray-700">หมวดหมู่ *</label>
+                            <select id="lp-add-category" required class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-[#3b82f6]"><option value="">-- เลือกหมวดหมู่ --</option></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-gray-700">หน่วยนับ</label>
+                            <select id="lp-add-unit" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-[#3b82f6]"><option value="">-- เลือกหน่วยนับ --</option></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-gray-700">Lot No.</label>
+                            <input type="number" id="lp-add-lot" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-[#3b82f6]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-gray-700">ราคาต้นทุน (บาท)</label>
+                            <input type="number" step="0.01" id="lp-add-cost" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-[#3b82f6]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-gray-700">ราคาต่อหน่วย (บาท)</label>
+                            <input type="number" step="0.01" id="lp-add-price" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-[#3b82f6]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-gray-700">จำนวนต่ำสุดที่ต้องแจ้งเตือน</label>
+                            <input type="number" min="0" step="1" id="lp-add-min-stock" placeholder="เช่น 5 (เว้นว่างหากไม่แจ้งเตือน)" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white focus:ring-2 focus:ring-[#3b82f6]">
+                        </div>
+                    </div>
+
+                    <!-- ส่วนสถานที่จัดเก็บและจำนวนคงคลัง -->
+                    <div class="p-3.5 border border-blue-200 rounded-xl bg-blue-50/50 space-y-2.5">
+                        <h4 class="text-xs font-bold text-[#1e3a8a] flex items-center">
+                            <i class="fas fa-warehouse mr-1.5 text-[#3b82f6]"></i>สถานที่จัดเก็บและจำนวนคงคลัง
+                        </h4>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">สถานที่จัดเก็บ 1</label>
+                                <select id="lp-add-location-1" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white"><option value="">-- เลือกสถานที่ --</option></select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">จำนวนคงคลัง 1</label>
+                                <input type="number" min="0" step="0.01" id="lp-add-stock-1" placeholder="0" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">สถานที่จัดเก็บ 2</label>
+                                <select id="lp-add-location-2" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white"><option value="">-- เลือกสถานที่ --</option></select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">จำนวนคงคลัง 2</label>
+                                <input type="number" min="0" step="0.01" id="lp-add-stock-2" placeholder="0" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">สถานที่จัดเก็บ 3</label>
+                                <select id="lp-add-location-3" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white"><option value="">-- เลือกสถานที่ --</option></select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">จำนวนคงคลัง 3</label>
+                                <input type="number" min="0" step="0.01" id="lp-add-stock-3" placeholder="0" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ส่วนลักษณะของสินค้า -->
+                    <div class="p-3.5 border border-blue-200 rounded-xl bg-blue-50/50 space-y-2.5">
+                        <h4 class="text-xs font-bold text-[#1e3a8a] flex items-center">
+                            <i class="fas fa-ruler-combined mr-1.5 text-[#3b82f6]"></i>ลักษณะของสินค้า
+                        </h4>
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">กว้าง (ซม.)</label>
+                                <input type="number" step="0.01" id="lp-add-width" placeholder="0.00" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">ยาว (ซม.)</label>
+                                <input type="number" step="0.01" id="lp-add-length" placeholder="0.00" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold mb-1 text-gray-600">สูง (ซม.)</label>
+                                <input type="number" step="0.01" id="lp-add-height" placeholder="0.00" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold mb-1 text-gray-600">คุณลักษณะของสินค้า-สตอรี่</label>
+                            <textarea id="lp-add-story" rows="2" placeholder="ระบุเรื่องราว ความเป็นมา หรือคุณลักษณะเฉพาะของสินค้าชิ้นนี้..." class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- ส่วนอัปโหลดรูปภาพสินค้า -->
+                    <div class="p-3.5 border-2 border-dashed border-gray-300 rounded-xl bg-white text-center space-y-2">
+                        <label class="block text-xs font-bold text-[#1e3a8a]"><i class="fas fa-cloud-upload-alt mr-1.5"></i>อัปโหลดรูปภาพสินค้า (จัดเก็บลง Google Drive)</label>
+                        <input type="file" id="lp-add-image-1" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#1e3a8a] file:text-white">
+                        <input type="file" id="lp-add-image-2" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#1e3a8a] file:text-white">
+                        <input type="file" id="lp-add-image-3" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#1e3a8a] file:text-white">
+                        <input type="file" id="lp-add-image-4" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#1e3a8a] file:text-white">
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2 border-t border-gray-200">
+                        <button type="button" onclick="closeLpAddProductModal()" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl font-bold text-xs">ยกเลิก</button>
+                        <button type="submit" id="btn-lp-submit-product" class="px-5 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-xl font-bold text-xs shadow-sm flex items-center">
+                            <i class="fas fa-save mr-1.5"></i> บันทึกข้อมูล
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -4295,6 +4420,173 @@
             }
         }
 
+
+        // ==================== เพิ่มสินค้าใหม่จากหน้าจัดการออเดอร์ (เหมือนระบบจัดการสินค้า) ====================
+        function generateAutoProductIdLp() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const rand = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+            return '9' + yyyy + mm + dd + rand;
+        }
+
+        function populateLpSelectOptions(selectId, list, placeholder) {
+            const el = document.getElementById(selectId);
+            if (!el) return;
+            const prev = el.value || '';
+            let opts = `<option value="">${placeholder}</option>`;
+            (list || []).forEach(v => {
+                opts += `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`;
+            });
+            el.innerHTML = opts;
+            if (prev) el.value = prev;
+        }
+
+        async function openLpAddProductModal() {
+            const form = document.getElementById('lp-add-product-form');
+            if (form) form.reset();
+            document.getElementById('lp-add-id').value = generateAutoProductIdLp();
+
+            // ดึงชื่อสินค้าที่ผู้ใช้พิมพ์ค้างไว้ในช่อง Order มาเติมให้อัตโนมัติ
+            const typedName = (document.getElementById('lp-order-product-input') ? document.getElementById('lp-order-product-input').value : '').trim();
+            if (typedName) {
+                document.getElementById('lp-add-name').value = typedName;
+            }
+
+            if (!lpOrderMetaCache || !lpOrderMetaCache.locations) {
+                try {
+                    const res = await callGasApi({ action: 'getOrderMeta' });
+                    if (res && res.ok) lpOrderMetaCache = res;
+                } catch (e) {}
+            }
+
+            populateLpSelectOptions('lp-add-category', (lpOrderMetaCache && lpOrderMetaCache.categories) || [], '-- เลือกหมวดหมู่ --');
+            populateLpSelectOptions('lp-add-unit', (lpOrderMetaCache && lpOrderMetaCache.units) || [], '-- เลือกหน่วยนับ --');
+            const locs = (lpOrderMetaCache && lpOrderMetaCache.locations) || [];
+            populateLpSelectOptions('lp-add-location-1', locs, '-- เลือกสถานที่ --');
+            populateLpSelectOptions('lp-add-location-2', locs, '-- เลือกสถานที่ --');
+            populateLpSelectOptions('lp-add-location-3', locs, '-- เลือกสถานที่ --');
+
+            document.getElementById('modal-lp-add-product').classList.remove('hidden');
+        }
+
+        function closeLpAddProductModal() {
+            const m = document.getElementById('modal-lp-add-product');
+            if (m) m.classList.add('hidden');
+        }
+
+        function readImageFileAsBase64Lp(file) {
+            return new Promise((resolve, reject) => {
+                if (!file) { resolve(null); return; }
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const maxSide = 1280;
+                        let w = img.width, h = img.height;
+                        if (w > maxSide || h > maxSide) {
+                            if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
+                            else { w = Math.round(w * maxSide / h); h = maxSide; }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                        resolve({
+                            base64: dataUrl.split(',')[1],
+                            fileName: (file.name || 'product.jpg').replace(/\.[^.]+$/, '') + '.jpg',
+                            mimeType: 'image/jpeg'
+                        });
+                    };
+                    img.onerror = function() {
+                        const raw = String(ev.target.result || '');
+                        resolve({
+                            base64: raw.indexOf(',') !== -1 ? raw.split(',')[1] : raw,
+                            fileName: file.name || 'product.jpg',
+                            mimeType: file.type || 'image/jpeg'
+                        });
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.onerror = () => reject(new Error('อ่านไฟล์รูปภาพไม่สำเร็จ'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function submitLpNewProduct(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-lp-submit-product');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังบันทึก...';
+
+            try {
+                const productData = {
+                    id: document.getElementById('lp-add-id').value.trim(),
+                    name: document.getElementById('lp-add-name').value.trim(),
+                    category: document.getElementById('lp-add-category').value,
+                    unit: document.getElementById('lp-add-unit').value,
+                    lot: document.getElementById('lp-add-lot').value,
+                    cost: document.getElementById('lp-add-cost').value,
+                    price: document.getElementById('lp-add-price').value,
+                    minStock: document.getElementById('lp-add-min-stock').value,
+                    location1: document.getElementById('lp-add-location-1').value,
+                    stock1: document.getElementById('lp-add-stock-1').value || 0,
+                    location2: document.getElementById('lp-add-location-2').value,
+                    stock2: document.getElementById('lp-add-stock-2').value || 0,
+                    location3: document.getElementById('lp-add-location-3').value,
+                    stock3: document.getElementById('lp-add-stock-3').value || 0,
+                    width: document.getElementById('lp-add-width').value,
+                    length: document.getElementById('lp-add-length').value,
+                    height: document.getElementById('lp-add-height').value,
+                    story: document.getElementById('lp-add-story').value.trim()
+                };
+
+                const imageInputs = ['lp-add-image-1', 'lp-add-image-2', 'lp-add-image-3', 'lp-add-image-4'];
+                const images = [];
+                for (let i = 0; i < imageInputs.length; i++) {
+                    const fEl = document.getElementById(imageInputs[i]);
+                    const f = fEl && fEl.files && fEl.files[0] ? fEl.files[0] : null;
+                    if (f) {
+                        const encoded = await readImageFileAsBase64Lp(f);
+                        images.push(encoded);
+                    } else {
+                        images.push(null);
+                    }
+                }
+
+                const res = await callGasApi({
+                    action: 'addProduct',
+                    userId: staffProfile ? staffProfile.userId : '',
+                    productData: productData,
+                    images: images
+                });
+
+                if (!res || !res.ok) {
+                    showToast((res && res.error) ? res.error : 'เพิ่มสินค้าใหม่ไม่สำเร็จ');
+                    return;
+                }
+
+                // อัปเดตแคชสินค้าและเลือกสินค้าใหม่ลงในฟอร์ม Order ให้อัตโนมัติ
+                if (res.product) {
+                    if (!lpOrderMetaCache) lpOrderMetaCache = { units: [], categories: [], locations: [], products: [] };
+                    if (!Array.isArray(lpOrderMetaCache.products)) lpOrderMetaCache.products = [];
+                    lpOrderMetaCache.products.push(res.product);
+                    if (typeof selectLpOrderProduct === 'function') {
+                        selectLpOrderProduct(encodeURIComponent(res.product.id));
+                    }
+                }
+                closeLpAddProductModal();
+                showToast('เพิ่มสินค้าใหม่ ' + (res.product ? res.product.id : '') + ' และเลือกในออเดอร์เรียบร้อย');
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาด: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
     </script>
 </body>
 </html>
