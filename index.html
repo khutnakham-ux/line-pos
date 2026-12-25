@@ -387,6 +387,17 @@
 
             <!-- แท็บสร้างใบส่งของใหม่ -->
             <div id="dn-panel-create" class="p-4 overflow-y-auto flex-grow bg-gray-50 space-y-3 safe-bottom">
+                <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-xs font-bold text-[#1e3a8a] flex items-center"><i class="fas fa-clipboard-list mr-1.5"></i>อ้างถึง Order (กรณีงานสั่งผลิต)</label>
+                        <button type="button" onclick="loadDnOrdersForRef(true)" class="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-[11px] font-bold"><i class="fas fa-sync-alt mr-1"></i>โหลด</button>
+                    </div>
+                    <select id="dn-ref-order" onchange="onDnRefOrderChange()" class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+                        <option value="">-- ไม่ได้อ้างอิง Order (ใบส่งของทั่วไป) --</option>
+                    </select>
+                    <p class="text-[11px] text-gray-500">เลือกเลขออเดอร์เพื่อดึงข้อมูลลูกค้าและรายการสินค้ามากรอกให้อัตโนมัติ</p>
+                </div>
+
                 <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2.5">
                     <div class="grid grid-cols-2 gap-2">
                         <div>
@@ -472,9 +483,9 @@
             </div>
 
             <!-- แท็บประวัติใบส่งของ / ดาวน์โหลด PDF แบบทางการ -->
-            <div id="dn-panel-history" class="hidden p-4 overflow-y-auto flex-grow bg-gray-50 space-y-2.5 safe-bottom">
-                <div class="flex space-x-2">
-                    <input type="text" id="dn-search-input" onkeypress="if(event.key==='Enter'){loadDeliveryNotesHistory();}" placeholder="ค้นหาเลขที่ใบส่งของ (DN-...), ผู้รับ, เลขพัสดุ..." class="flex-grow px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
+            <div id="dn-panel-history" class="hidden px-4 pb-4 pt-0 overflow-y-auto flex-grow bg-gray-50 safe-bottom">
+                <div class="sticky top-0 z-20 bg-gray-50 pt-4 pb-2.5 mb-2.5 border-b border-gray-200/80 flex space-x-2">
+                    <input type="text" id="dn-search-input" onkeypress="if(event.key==='Enter'){loadDeliveryNotesHistory();}" placeholder="ค้นหาเลขที่ใบส่งของ (DN-...), เลข Order, ผู้รับ, เลขพัสดุ..." class="flex-grow px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#3b82f6]">
                     <button type="button" onclick="loadDeliveryNotesHistory()" class="px-4 py-2 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-lg font-bold text-xs flex-shrink-0">ค้นหา</button>
                 </div>
                 <div id="delivery-notes-list" class="space-y-2.5 text-xs">
@@ -889,29 +900,31 @@
             </div>
 
             <!-- Tab 1: Form -->
-            <div id="lp-order-pane-form" class="p-4 overflow-y-auto flex-grow bg-gray-50">
+            <div id="lp-order-pane-form" class="px-4 pb-4 pt-0 overflow-y-auto flex-grow bg-gray-50">
                 <form id="lp-order-form" onsubmit="submitOrderForm(event)" class="space-y-3">
                     <input type="hidden" id="lp-order-edit-no" value="">
                     <input type="hidden" id="lp-order-existing-image" value="">
                     <input type="hidden" id="lp-order-selected-product-code" value="">
 
-                    <div id="lp-order-edit-banner" class="hidden px-3 py-2 bg-amber-50 border border-amber-300 rounded-lg flex items-center justify-between text-xs text-amber-800">
-                        <span><i class="fas fa-edit mr-1"></i> กำลังแก้ไข: <strong id="lp-order-edit-no-label">-</strong></span>
-                        <button type="button" onclick="resetOrderForm()" class="px-2 py-1 bg-white border border-amber-300 rounded text-amber-700 font-bold">ยกเลิกแก้ไข</button>
-                    </div>
+                    <div class="sticky top-0 z-30 bg-gray-50 pt-4 pb-2.5 border-b border-gray-200/80 space-y-2">
+                        <div id="lp-order-edit-banner" class="hidden px-3 py-2 bg-amber-50 border border-amber-300 rounded-lg flex items-center justify-between text-xs text-amber-800">
+                            <span><i class="fas fa-edit mr-1"></i> กำลังแก้ไข: <strong id="lp-order-edit-no-label">-</strong></span>
+                            <button type="button" onclick="resetOrderForm()" class="px-2 py-1 bg-white border border-amber-300 rounded text-amber-700 font-bold">ยกเลิกแก้ไข</button>
+                        </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-700 mb-1">หมายเลข Order</label>
-                            <input type="text" id="lp-order-no-display" readonly value="อัตโนมัติ (odr-YYYYMMDD-XXXXX)" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-gray-100 text-gray-600 font-mono">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-700 mb-1">ลงวันที่ *</label>
-                            <input type="date" id="lp-order-date" required class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-700 mb-1">กำหนดแล้วเสร็จ/นำส่ง *</label>
-                            <input type="date" id="lp-order-due-date" required class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700 mb-1">หมายเลข Order</label>
+                                <input type="text" id="lp-order-no-display" readonly value="อัตโนมัติ (odr-YYYYMMDD-XXXXX)" class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-gray-100 text-gray-600 font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700 mb-1">ลงวันที่ *</label>
+                                <input type="date" id="lp-order-date" required class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700 mb-1">กำหนดแล้วเสร็จ/นำส่ง *</label>
+                                <input type="date" id="lp-order-due-date" required class="w-full border border-gray-300 rounded-lg p-2 text-xs bg-white">
+                            </div>
                         </div>
                     </div>
 
@@ -1012,8 +1025,8 @@
             </div>
 
             <!-- Tab 2: List -->
-            <div id="lp-order-pane-list" class="hidden p-4 overflow-y-auto flex-grow bg-gray-50 space-y-3">
-                <div class="flex flex-wrap gap-2">
+            <div id="lp-order-pane-list" class="hidden px-4 pb-4 pt-0 overflow-y-auto flex-grow bg-gray-50">
+                <div class="sticky top-0 z-20 bg-gray-50 pt-4 pb-2.5 mb-2.5 border-b border-gray-200/80 flex flex-wrap gap-2">
                     <input type="text" id="lp-order-search" oninput="renderLpOrdersTable()" placeholder="ค้นหา Order / ลูกค้า / สินค้า..." class="flex-grow border border-gray-300 rounded-lg px-3 py-2 text-xs bg-white">
                     <select id="lp-order-filter" onchange="renderLpOrdersTable()" class="border border-gray-300 rounded-lg px-2.5 py-2 text-xs bg-white">
                         <option value="">ทุกสถานะ</option>
@@ -2346,9 +2359,91 @@
             clientDnCache = { ts: 0, data: null };
         }
 
+        let dnOrdersRefCache = [];
+
+        async function loadDnOrdersForRef(force) {
+            const sel = document.getElementById('dn-ref-order');
+            if (!sel) return;
+            if (!force && dnOrdersRefCache.length > 0) {
+                renderDnRefOrderOptions();
+                return;
+            }
+            try {
+                const res = await callGasApi({ action: 'getOrders' });
+                if (res && res.ok && Array.isArray(res.orders)) {
+                    dnOrdersRefCache = res.orders;
+                    renderDnRefOrderOptions();
+                }
+            } catch (e) {}
+        }
+
+        function renderDnRefOrderOptions() {
+            const sel = document.getElementById('dn-ref-order');
+            if (!sel) return;
+            const prev = sel.value || '';
+            let opts = '<option value="">-- ไม่ได้อ้างอิง Order (ใบส่งของทั่วไป) --</option>';
+            dnOrdersRefCache.forEach(o => {
+                const label = `${o.orderNo} | ${o.customerName || '-'} | ${o.productDisplay || '-'} (x${o.qty || 1}) [${o.status || ''}]`;
+                opts += `<option value="${escapeHtml(o.orderNo)}">${escapeHtml(label)}</option>`;
+            });
+            sel.innerHTML = opts;
+            if (prev) {
+                if (!Array.from(sel.options).some(opt => opt.value === prev)) {
+                    const extra = document.createElement('option');
+                    extra.value = prev;
+                    extra.textContent = prev;
+                    sel.appendChild(extra);
+                }
+                sel.value = prev;
+            }
+        }
+
+        function onDnRefOrderChange() {
+            const sel = document.getElementById('dn-ref-order');
+            const orderNo = sel ? sel.value.trim() : '';
+            if (!orderNo) return;
+            const ord = dnOrdersRefCache.find(o => o.orderNo === orderNo);
+            if (!ord) return;
+
+            const custName = (ord.customerName || '').trim();
+            document.getElementById('dn-name').value = custName;
+            const matchedCust = (customerListCache || []).find(c =>
+                (c.name || '').trim().toLowerCase() === custName.toLowerCase()
+            );
+            if (matchedCust) {
+                document.getElementById('dn-contact').value = matchedCust.contactPerson || '';
+                document.getElementById('dn-phone').value = normalizeThaiPhone(matchedCust.phone || '');
+                document.getElementById('dn-address').value = matchedCust.address || '';
+            }
+
+            const displayStr = (ord.productDisplay || '').trim();
+            let prodId = '';
+            let prodName = displayStr;
+            const sepMatch = displayStr.match(/^([^\s\-|]+)\s*[-|:]\s*(.+)$/);
+            if (sepMatch) {
+                prodId = sepMatch[1].trim();
+                prodName = sepMatch[2].trim();
+            }
+            deliveryCart = [{
+                id: prodId,
+                name: prodName || displayStr,
+                price: Number(ord.unitPrice) || 0,
+                unit: ord.unit || 'ชิ้น',
+                qty: Number(ord.qty) > 0 ? Number(ord.qty) : 1
+            }];
+            renderDeliveryCart();
+
+            const noteEl = document.getElementById('dn-note');
+            if (noteEl && !noteEl.value.trim() && ord.note) {
+                noteEl.value = ord.note;
+            }
+            showToast('ดึงข้อมูลจากออเดอร์ ' + orderNo + ' แล้ว');
+        }
+
         function openDeliveryNotesModal() {
             const shipInput = document.getElementById('dn-ship-date');
             if (shipInput && !shipInput.value) shipInput.value = getTodayIsoLocal();
+            loadDnOrdersForRef();
             switchDeliveryTab('create');
             document.getElementById('modal-delivery-notes').classList.remove('hidden');
         }
@@ -2503,6 +2598,7 @@
             document.getElementById('dn-ship-date').value = getTodayIsoLocal();
             deliveryCart = [];
             renderDeliveryCart();
+            const refOrdResetEl = document.getElementById('dn-ref-order'); if (refOrdResetEl) refOrdResetEl.value = '';
             document.getElementById('btn-cancel-edit-dn').classList.add('hidden');
             document.getElementById('btn-submit-dn').innerHTML = '<i class="fas fa-save mr-1.5"></i> บันทึกใบส่งของ';
         }
@@ -2535,6 +2631,17 @@
                     payEl.appendChild(opt);
                 }
                 payEl.value = pVal;
+            }
+            const refOrdSel = document.getElementById('dn-ref-order');
+            if (refOrdSel) {
+                const rOrd = dn.refOrderNo || '';
+                if (rOrd && !Array.from(refOrdSel.options).some(opt => opt.value === rOrd)) {
+                    const extra = document.createElement('option');
+                    extra.value = rOrd;
+                    extra.textContent = rOrd;
+                    refOrdSel.appendChild(extra);
+                }
+                refOrdSel.value = rOrd;
             }
             document.getElementById('dn-tracking').value = dn.trackingNo || '';
             document.getElementById('dn-ship-date').value = dn.shipDate || getTodayIsoLocal();
@@ -2579,6 +2686,7 @@
                 const payload = {
                     action: isEdit ? 'updateDeliveryNote' : 'submitDeliveryNote',
                     deliveryNo: editingDeliveryNo || '',
+                    refOrderNo: (document.getElementById('dn-ref-order') ? document.getElementById('dn-ref-order').value : '').trim(),
                     userId: staffProfile ? staffProfile.userId : '',
                     shippingMethod: document.getElementById('dn-method').value,
                     paymentMethod: document.getElementById('dn-payment-method').value,
@@ -2645,7 +2753,7 @@
                     card.innerHTML =
                         '<div class="flex justify-between items-start gap-2">' +
                             '<div class="min-w-0">' +
-                                '<p class="font-mono font-bold text-[#1e3a8a]">' + escapeHtml(dn.deliveryNo) + '</p>' +
+                                '<p class="font-mono font-bold text-[#1e3a8a]">' + escapeHtml(dn.deliveryNo) + (dn.refOrderNo ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-sans text-[10px]">อ้างถึง: ' + escapeHtml(dn.refOrderNo) + '</span>' : '') + '</p>' +
                                 '<p class="text-gray-700 font-semibold mt-0.5 truncate">' + escapeHtml(dn.recipientName) + '</p>' +
                                 '<p class="text-[11px] text-gray-500">' + escapeHtml(dn.issueDate) + ' • ' + escapeHtml(dn.paymentMethod || 'เงินโอน') + (dn.trackingNo ? ' • เลขพัสดุ: ' + escapeHtml(dn.trackingNo) : '') + '</p>' +
                             '</div>' +
