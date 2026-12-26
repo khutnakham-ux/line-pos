@@ -1316,6 +1316,119 @@
         // ==================== เริ่มต้นระบบ LIFF ====================
         window.addEventListener('DOMContentLoaded', initApp);
 
+        // ==================== ระบบแคชฝั่งเครื่อง (Local Cache + Stale-While-Revalidate) ====================
+        function lpReadCache(key, maxAgeMs) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object') return null;
+                if (maxAgeMs && parsed.ts && (Date.now() - parsed.ts) > maxAgeMs) return null;
+                return parsed.data;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function lpWriteCache(key, data) {
+            try {
+                localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: data }));
+            } catch (e) {}
+        }
+
+        function lpRemoveCache(key) {
+            try { localStorage.removeItem(key); } catch (e) {}
+        }
+
+        function lpClearHistoryCaches() {
+            try {
+                const keys = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.indexOf('lp_hist_') === 0) keys.push(k);
+                }
+                keys.forEach(k => localStorage.removeItem(k));
+            } catch (e) {}
+        }
+
+        function applyBootstrapState(profile, staffRes, locRes, custRes, isBgUpdate) {
+            if (custRes && custRes.ok && Array.isArray(custRes.customers)) {
+                customerListCache = custRes.customers;
+            }
+
+            if (!staffRes || !staffRes.ok || !staffRes.authorized) {
+                lpRemoveCache('lp_bootstrap_v1_' + profile.userId);
+                document.getElementById('screen-app').classList.add('hidden');
+                document.getElementById('screen-app').classList.remove('flex');
+                showBlockedScreen(
+                    'รอการอนุมัติสิทธิ์พนักงาน',
+                    (staffRes && staffRes.message) || 'บัญชี LINE นี้ยังไม่ได้รับสิทธิ์ใช้งาน กรุณาส่ง LINE User ID ด้านล่างให้ผู้ดูแลระบบเพิ่มในชีท LineStaff',
+                    profile.userId,
+                    'fa-user-lock'
+                );
+                return false;
+            }
+
+            staffProfile = {
+                userId: profile.userId,
+                name: staffRes.staff.name || profile.displayName,
+                pictureUrl: profile.pictureUrl || '',
+                defaultLocation: staffRes.staff.defaultLocation || '',
+                isSuperAdmin: !!(staffRes.staff && staffRes.staff.isSuperAdmin) || profile.userId === 'U3fa5a9a127300c07241339d2275e28e1',
+                permissions: (staffRes.staff && staffRes.staff.permissions) ? staffRes.staff.permissions : {}
+            };
+
+            document.getElementById('staff-name').innerText = staffProfile.name;
+            if (staffProfile.pictureUrl) {
+                const avatar = document.getElementById('staff-avatar');
+                avatar.src = staffProfile.pictureUrl;
+                avatar.classList.remove('hidden');
+                document.getElementById('staff-avatar-fallback').classList.add('hidden');
+            }
+
+            const prevLoc = isBgUpdate ? (document.getElementById('active-location') ? document.getElementById('active-location').value : '') : '';
+            applyLocationsToSelect(locRes);
+            if (isBgUpdate && prevLoc) {
+                const sel = document.getElementById('active-location');
+                if (sel && Array.from(sel.options).some(o => o.value === prevLoc)) {
+                    sel.value = prevLoc;
+                    onActiveLocationChange();
+                }
+            }
+
+            if (!isBgUpdate) {
+                document.getElementById('screen-loading').classList.add('hidden');
+                document.getElementById('screen-app').classList.remove('hidden');
+                document.getElementById('screen-app').classList.add('flex');
+            }
+            applyLinePosMenuPermissions();
+            if (!isBgUpdate) {
+                checkFirstLoginLowStockAlert();
+            }
+            return true;
+        }
+
+        async function fetchBootstrapCombined(userId) {
+            try {
+                const bootRes = await callGasApi({ action: 'bootstrap', userId: userId });
+                if (bootRes && bootRes.staffRes) {
+                    return {
+                        staffRes: bootRes.staffRes,
+                        locRes: bootRes.locationsRes || { ok: false, locations: [] },
+                        custRes: bootRes.customersRes || { ok: false, customers: [] },
+                        dataVersion: bootRes.dataVersion || ''
+                    };
+                }
+            } catch (e) {}
+            // Fallback กรณี Backend ยังไม่ได้ Deploy เวอร์ชันที่มี bootstrap
+            const [staffRes, locRes, custRes] = await Promise.all([
+                callGasApi({ action: 'checkStaff', userId: userId }),
+                callGasApi({ action: 'getLocations' }).catch(() => ({ ok: false, locations: [] })),
+                callGasApi({ action: 'getCustomers' }).catch(() => ({ ok: false, customers: [] }))
+            ]);
+            return { staffRes, locRes, custRes, dataVersion: '' };
+        }
+
         async function initApp() {
             if (!CONFIG.LIFF_ID || CONFIG.LIFF_ID === 'YOUR_LIFF_ID_HERE' || !CONFIG.GAS_API_URL || CONFIG.GAS_API_URL === 'YOUR_GAS_WEB_APP_URL') {
                 showBlockedScreen(
@@ -1337,52 +1450,33 @@
                 }
 
                 const profile = await liff.getProfile();
-                document.getElementById('loading-status').innerText = 'กำลังตรวจสอบสิทธิ์พนักงาน...';
+                loadProductCatalogFromLocal();
 
-                // ยิงตรวจสอบสิทธิ์พนักงาน + โหลดรายชื่อคลังพร้อมกัน (ลดเวลารอหน้าโหลดเริ่มต้นเกือบครึ่ง)
-                const [staffRes, locRes, custRes] = await Promise.all([
-                    callGasApi({ action: 'checkStaff', userId: profile.userId }),
-                    callGasApi({ action: 'getLocations' }).catch(() => ({ ok: false, locations: [] })),
-                    callGasApi({ action: 'getCustomers' }).catch(() => ({ ok: false, customers: [] }))
-                ]);
-                if (custRes && custRes.ok && Array.isArray(custRes.customers)) {
-                    customerListCache = custRes.customers;
-                }
-
-                if (!staffRes.ok || !staffRes.authorized) {
-                    showBlockedScreen(
-                        'รอการอนุมัติสิทธิ์พนักงาน',
-                        staffRes.message || 'บัญชี LINE นี้ยังไม่ได้รับสิทธิ์ใช้งาน กรุณาส่ง LINE User ID ด้านล่างให้ผู้ดูแลระบบเพิ่มในชีท LineStaff',
-                        profile.userId,
-                        'fa-user-lock'
-                    );
+                // ถ้ามีแคชสิทธิ์และข้อมูลเริ่มต้นในเครื่อง (< 24 ชม.) ให้เปิดหน้าแอปทันที แล้วซิงก์พื้นหลัง
+                const bootCacheKey = 'lp_bootstrap_v1_' + profile.userId;
+                const cachedBoot = lpReadCache(bootCacheKey, 24 * 60 * 60 * 1000);
+                if (cachedBoot && cachedBoot.staffRes && cachedBoot.staffRes.ok && cachedBoot.staffRes.authorized) {
+                    applyBootstrapState(profile, cachedBoot.staffRes, cachedBoot.locRes, cachedBoot.custRes, false);
+                    syncProductCatalogInBackground(false);
+                    fetchBootstrapCombined(profile.userId).then(fresh => {
+                        if (fresh && fresh.staffRes) {
+                            if (fresh.staffRes.ok && fresh.staffRes.authorized) {
+                                lpWriteCache(bootCacheKey, fresh);
+                            }
+                            applyBootstrapState(profile, fresh.staffRes, fresh.locRes, fresh.custRes, true);
+                        }
+                    }).catch(() => {});
                     return;
                 }
 
-                staffProfile = {
-                    userId: profile.userId,
-                    name: staffRes.staff.name || profile.displayName,
-                    pictureUrl: profile.pictureUrl || '',
-                    defaultLocation: staffRes.staff.defaultLocation || '',
-                    isSuperAdmin: !!(staffRes.staff && staffRes.staff.isSuperAdmin) || profile.userId === 'U3fa5a9a127300c07241339d2275e28e1',
-                    permissions: (staffRes.staff && staffRes.staff.permissions) ? staffRes.staff.permissions : {}
-                };
-
-                document.getElementById('staff-name').innerText = staffProfile.name;
-                if (staffProfile.pictureUrl) {
-                    const avatar = document.getElementById('staff-avatar');
-                    avatar.src = staffProfile.pictureUrl;
-                    avatar.classList.remove('hidden');
-                    document.getElementById('staff-avatar-fallback').classList.add('hidden');
+                document.getElementById('loading-status').innerText = 'กำลังตรวจสอบสิทธิ์พนักงาน...';
+                const fresh = await fetchBootstrapCombined(profile.userId);
+                if (fresh && fresh.staffRes && fresh.staffRes.ok && fresh.staffRes.authorized) {
+                    lpWriteCache(bootCacheKey, fresh);
                 }
-
-                applyLocationsToSelect(locRes);
-
-                document.getElementById('screen-loading').classList.add('hidden');
-                document.getElementById('screen-app').classList.remove('hidden');
-                document.getElementById('screen-app').classList.add('flex');
-                applyLinePosMenuPermissions();
-                checkFirstLoginLowStockAlert();
+                if (applyBootstrapState(profile, fresh.staffRes, fresh.locRes, fresh.custRes, false)) {
+                    syncProductCatalogInBackground(false);
+                }
             } catch (err) {
                 showBlockedScreen(
                     'เชื่อมต่อระบบไม่สำเร็จ',
@@ -1428,9 +1522,72 @@
 
         const productQueryCache = new Map();
         const PRODUCT_CACHE_TTL_MS = 30000;
+        let productCatalogCache = [];
+        let productCatalogVersion = '';
+        let productCatalogSyncing = false;
+
+        function loadProductCatalogFromLocal() {
+            const cached = lpReadCache('lp_catalog_v1', 24 * 60 * 60 * 1000);
+            if (cached && Array.isArray(cached.items) && cached.items.length > 0) {
+                productCatalogCache = cached.items;
+                productCatalogVersion = cached.version || '';
+            }
+        }
+
+        async function syncProductCatalogInBackground(forceRefresh) {
+            if (productCatalogSyncing) return;
+            productCatalogSyncing = true;
+            try {
+                const reqVer = forceRefresh ? '' : (productCatalogVersion || '');
+                const res = await callGasApi({ action: 'getProductCatalog', version: reqVer });
+                if (res && res.ok) {
+                    if (!res.notModified && Array.isArray(res.items)) {
+                        productCatalogCache = res.items;
+                        productCatalogVersion = res.dataVersion || '';
+                        lpWriteCache('lp_catalog_v1', { version: productCatalogVersion, items: productCatalogCache });
+                    } else if (res.dataVersion) {
+                        productCatalogVersion = res.dataVersion;
+                    }
+                }
+            } catch (e) {
+                console.warn('syncProductCatalogInBackground:', e);
+            } finally {
+                productCatalogSyncing = false;
+            }
+        }
+
+        function searchLocalProductCatalog(query) {
+            const keyword = String(query || '').trim().toLowerCase();
+            if (!keyword || !Array.isArray(productCatalogCache) || productCatalogCache.length === 0) return null;
+            let exactMatch = null;
+            const partialMatches = [];
+            for (let i = 0; i < productCatalogCache.length; i++) {
+                const itemObj = productCatalogCache[i];
+                const pidLower = String(itemObj.id || '').toLowerCase();
+                const pnameLower = String(itemObj.name || '').toLowerCase();
+                if (pidLower === keyword) {
+                    exactMatch = itemObj;
+                    break;
+                }
+                if (pidLower.indexOf(keyword) !== -1 || pnameLower.indexOf(keyword) !== -1) {
+                    if (partialMatches.length < 15) partialMatches.push(itemObj);
+                }
+            }
+            if (exactMatch) return { ok: true, product: exactMatch, items: [exactMatch] };
+            if (partialMatches.length > 0) return { ok: true, product: partialMatches[0], items: partialMatches };
+            return null;
+        }
 
         async function fetchProductCached(query) {
             const key = String(query || '').trim().toLowerCase();
+            if (!key) return { ok: false, error: 'กรุณาสแกนบาร์โค้ดหรือพิมพ์คำค้นหาสินค้า' };
+
+            // ค้นจากแคตตาล็อกในเครื่องก่อน (< 5ms)
+            const localHit = searchLocalProductCatalog(key);
+            if (localHit) {
+                return localHit;
+            }
+
             const now = Date.now();
             const hit = productQueryCache.get(key);
             if (hit && (now - hit.ts) < PRODUCT_CACHE_TTL_MS) {
@@ -1842,7 +1999,7 @@
                     return;
                 }
 
-                productQueryCache.clear(); clearClientReportCaches();
+                productQueryCache.clear(); clearClientReportCaches(); syncProductCatalogInBackground(true);
                 if (payload.customerName && payload.customerName !== 'ลูกค้าทั่วไป') {
                     refreshCustomerCache();
                 }
@@ -2426,40 +2583,58 @@
             document.getElementById('modal-receipt-history').classList.add('hidden');
         }
 
+        function renderReceiptHistoryCards(listEl, receipts) {
+            cachedReceipts = receipts || [];
+            if (cachedReceipts.length === 0) {
+                listEl.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm">ไม่พบรายการใบเสร็จ</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            cachedReceipts.forEach((rcpt, idx) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm flex items-center justify-between gap-2';
+                card.innerHTML =
+                    '<div class="min-w-0">' +
+                        '<p class="font-mono text-xs font-bold text-[#1e3a8a]">' + escapeHtml(rcpt.receiptNo) + '</p>' +
+                        '<p class="text-xs text-gray-500 mt-0.5">' + escapeHtml(rcpt.timestamp) + ' • ' + escapeHtml(rcpt.customerName) + '</p>' +
+                        '<p class="text-sm font-bold text-green-700 mt-1">฿' + formatMoney(rcpt.grandTotal) + ' <span class="text-[11px] font-normal text-gray-500">(' + rcpt.items.length + ' รายการ)</span></p>' +
+                    '</div>' +
+                    '<button type="button" onclick="openSavedReceipt(' + idx + ')" class="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-[#1e3a8a] border border-blue-200 rounded-lg font-bold text-xs flex-shrink-0 transition">' +
+                        '<i class="fas fa-eye mr-1"></i> ดู / พิมพ์' +
+                    '</button>';
+                listEl.appendChild(card);
+            });
+        }
+
         async function loadReceiptHistory() {
             const listEl = document.getElementById('receipt-history-list');
             const query = document.getElementById('receipt-search-input').value.trim();
-            listEl.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดรายการใบเสร็จ...</div>';
+            let renderedFromCache = false;
+            if (!query) {
+                const cached = lpReadCache('lp_hist_receipts_v1', 6 * 60 * 60 * 1000);
+                if (cached && cached.ok) {
+                    renderReceiptHistoryCards(listEl, cached.receipts || []);
+                    renderedFromCache = true;
+                }
+            }
+            if (!renderedFromCache) {
+                listEl.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดรายการใบเสร็จ...</div>';
+            }
 
             try {
                 const res = await callGasApi({ action: 'getReceipts', query: query });
                 if (!res.ok) {
-                    listEl.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    if (!renderedFromCache) {
+                        listEl.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    }
                     return;
                 }
-                cachedReceipts = res.receipts || [];
-                if (cachedReceipts.length === 0) {
-                    listEl.innerHTML = '<div class="text-center py-10 text-gray-400 text-sm">ไม่พบรายการใบเสร็จ</div>';
-                    return;
-                }
-
-                listEl.innerHTML = '';
-                cachedReceipts.forEach((rcpt, idx) => {
-                    const card = document.createElement('div');
-                    card.className = 'bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm flex items-center justify-between gap-2';
-                    card.innerHTML =
-                        '<div class="min-w-0">' +
-                            '<p class="font-mono text-xs font-bold text-[#1e3a8a]">' + escapeHtml(rcpt.receiptNo) + '</p>' +
-                            '<p class="text-xs text-gray-500 mt-0.5">' + escapeHtml(rcpt.timestamp) + ' • ' + escapeHtml(rcpt.customerName) + '</p>' +
-                            '<p class="text-sm font-bold text-green-700 mt-1">฿' + formatMoney(rcpt.grandTotal) + ' <span class="text-[11px] font-normal text-gray-500">(' + rcpt.items.length + ' รายการ)</span></p>' +
-                        '</div>' +
-                        '<button type="button" onclick="openSavedReceipt(' + idx + ')" class="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-[#1e3a8a] border border-blue-200 rounded-lg font-bold text-xs flex-shrink-0 transition">' +
-                            '<i class="fas fa-eye mr-1"></i> ดู / พิมพ์' +
-                        '</button>';
-                    listEl.appendChild(card);
-                });
+                if (!query) lpWriteCache('lp_hist_receipts_v1', res);
+                renderReceiptHistoryCards(listEl, res.receipts || []);
             } catch (err) {
-                listEl.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
+                if (!renderedFromCache) {
+                    listEl.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
+                }
             }
         }
 
@@ -2482,6 +2657,7 @@
         function clearClientReportCaches() {
             clientSummaryCache = {};
             clientDnCache = { ts: 0, data: null };
+            lpClearHistoryCaches();
         }
 
         let dnOrdersRefCache = [];
@@ -2846,60 +3022,80 @@
             }
         }
 
+        function renderDeliveryNotesCards(listEl, notes) {
+            cachedDeliveryNotes = notes || [];
+            if (cachedDeliveryNotes.length === 0) {
+                listEl.innerHTML = '<div class="py-8 text-center text-gray-400">ยังไม่มีรายการใบส่งของ</div>';
+                return;
+            }
+            listEl.innerHTML = '';
+            cachedDeliveryNotes.forEach((dn, idx) => {
+                const isPost = (dn.shippingMethod || '').indexOf('ไปรษณีย์') !== -1;
+                const badgeClass = isPost ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800';
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2';
+                card.innerHTML =
+                    '<div class="flex justify-between items-start gap-2">' +
+                        '<div class="min-w-0">' +
+                            '<p class="font-mono font-bold text-[#1e3a8a]">' + escapeHtml(dn.deliveryNo) + (dn.refOrderNo ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-sans text-[10px]">อ้างถึง: ' + escapeHtml(dn.refOrderNo) + '</span>' : '') + '</p>' +
+                            '<p class="text-gray-700 font-semibold mt-0.5 truncate">' + escapeHtml(dn.recipientName) + '</p>' +
+                            '<p class="text-[11px] text-gray-500">' + escapeHtml(dn.issueDate) + ' • ' + escapeHtml(dn.paymentMethod || 'เงินโอน') + (dn.trackingNo ? ' • เลขพัสดุ: ' + escapeHtml(dn.trackingNo) : '') + '</p>' +
+                        '</div>' +
+                        '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ' + badgeClass + '">' + escapeHtml(dn.shippingMethod || 'นำส่งจากร้านค้า') + '</span>' +
+                    '</div>' +
+                    '<div class="flex justify-between items-center text-[11px] text-gray-600 pt-1 border-t border-gray-100">' +
+                        '<span>' + (dn.items ? dn.items.length : 0) + ' รายการ</span>' +
+                        '<span class="font-bold text-green-700">฿' + formatMoney(dn.totalValue || 0) + '</span>' +
+                    '</div>' +
+                    '<div class="flex gap-2">' +
+                        '<button type="button" onclick="editDeliveryNote(' + idx + ')" class="flex-1 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#1e3a8a] border border-blue-200 rounded-lg font-bold text-[11px] transition">' +
+                            '<i class="fas fa-edit mr-1"></i> แก้ไข' +
+                        '</button>' +
+                        '<button type="button" onclick="downloadDeliveryNotePdf(' + idx + ')" class="flex-1 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition">' +
+                            '<i class="fas fa-file-pdf mr-1"></i> PDF ใบส่งของ' +
+                        '</button>' +
+                    '</div>';
+                listEl.appendChild(card);
+            });
+        }
+
         async function loadDeliveryNotesHistory() {
             const listEl = document.getElementById('delivery-notes-list');
             const query = (document.getElementById('dn-search-input').value || '').trim();
-            listEl.innerHTML = '<div class="py-8 text-center text-gray-400"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดประวัติใบส่งของ...</div>';
+            let renderedFromCache = false;
+            if (!query) {
+                const memFresh = (clientDnCache.data && (Date.now() - clientDnCache.ts) < 30000) ? clientDnCache.data : null;
+                if (memFresh) {
+                    renderDeliveryNotesCards(listEl, memFresh.deliveryNotes || []);
+                    return;
+                }
+                const localDn = lpReadCache('lp_hist_dn_v1', 6 * 60 * 60 * 1000);
+                if (localDn && localDn.ok) {
+                    renderDeliveryNotesCards(listEl, localDn.deliveryNotes || []);
+                    renderedFromCache = true;
+                }
+            }
+            if (!renderedFromCache) {
+                listEl.innerHTML = '<div class="py-8 text-center text-gray-400"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดประวัติใบส่งของ...</div>';
+            }
 
             try {
-                let res;
-                if (!query && clientDnCache.data && (Date.now() - clientDnCache.ts) < 30000) {
-                    res = clientDnCache.data;
-                } else {
-                    res = await callGasApi({ action: 'getDeliveryNotes', query: query });
-                    if (!query && res && res.ok) clientDnCache = { ts: Date.now(), data: res };
-                }
+                const res = await callGasApi({ action: 'getDeliveryNotes', query: query });
                 if (!res.ok) {
-                    listEl.innerHTML = '<div class="py-8 text-center text-red-500">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    if (!renderedFromCache) {
+                        listEl.innerHTML = '<div class="py-8 text-center text-red-500">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    }
                     return;
                 }
-                cachedDeliveryNotes = res.deliveryNotes || [];
-                if (cachedDeliveryNotes.length === 0) {
-                    listEl.innerHTML = '<div class="py-8 text-center text-gray-400">ยังไม่มีรายการใบส่งของ</div>';
-                    return;
+                if (!query) {
+                    clientDnCache = { ts: Date.now(), data: res };
+                    lpWriteCache('lp_hist_dn_v1', res);
                 }
-
-                listEl.innerHTML = '';
-                cachedDeliveryNotes.forEach((dn, idx) => {
-                    const isPost = (dn.shippingMethod || '').indexOf('ไปรษณีย์') !== -1;
-                    const badgeClass = isPost ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800';
-                    const card = document.createElement('div');
-                    card.className = 'bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm space-y-2';
-                    card.innerHTML =
-                        '<div class="flex justify-between items-start gap-2">' +
-                            '<div class="min-w-0">' +
-                                '<p class="font-mono font-bold text-[#1e3a8a]">' + escapeHtml(dn.deliveryNo) + (dn.refOrderNo ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-sans text-[10px]">อ้างถึง: ' + escapeHtml(dn.refOrderNo) + '</span>' : '') + '</p>' +
-                                '<p class="text-gray-700 font-semibold mt-0.5 truncate">' + escapeHtml(dn.recipientName) + '</p>' +
-                                '<p class="text-[11px] text-gray-500">' + escapeHtml(dn.issueDate) + ' • ' + escapeHtml(dn.paymentMethod || 'เงินโอน') + (dn.trackingNo ? ' • เลขพัสดุ: ' + escapeHtml(dn.trackingNo) : '') + '</p>' +
-                            '</div>' +
-                            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ' + badgeClass + '">' + escapeHtml(dn.shippingMethod || 'นำส่งจากร้านค้า') + '</span>' +
-                        '</div>' +
-                        '<div class="flex justify-between items-center text-[11px] text-gray-600 pt-1 border-t border-gray-100">' +
-                            '<span>' + (dn.items ? dn.items.length : 0) + ' รายการ</span>' +
-                            '<span class="font-bold text-green-700">฿' + formatMoney(dn.totalValue || 0) + '</span>' +
-                        '</div>' +
-                        '<div class="flex gap-2">' +
-                            '<button type="button" onclick="editDeliveryNote(' + idx + ')" class="flex-1 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#1e3a8a] border border-blue-200 rounded-lg font-bold text-[11px] transition">' +
-                                '<i class="fas fa-edit mr-1"></i> แก้ไข' +
-                            '</button>' +
-                            '<button type="button" onclick="downloadDeliveryNotePdf(' + idx + ')" class="flex-1 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition">' +
-                                '<i class="fas fa-file-pdf mr-1"></i> PDF ใบส่งของ' +
-                            '</button>' +
-                        '</div>';
-                    listEl.appendChild(card);
-                });
+                renderDeliveryNotesCards(listEl, res.deliveryNotes || []);
             } catch (err) {
-                listEl.innerHTML = '<div class="py-8 text-center text-red-500">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
+                if (!renderedFromCache) {
+                    listEl.innerHTML = '<div class="py-8 text-center text-red-500">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
+                }
             }
         }
 
@@ -3058,6 +3254,58 @@
             }
         }
 
+        function renderSalesSummaryUI(res, dateVal) {
+            currentSalesSummaryData = res;
+            const prefixEl = document.getElementById('sum-period-prefix');
+            if (prefixEl) {
+                prefixEl.innerText = currentSummaryPeriod === 'year'
+                    ? 'ยอดขายรวมประจำปี'
+                    : (currentSummaryPeriod === 'month' ? 'ยอดขายรวมประจำเดือน' : 'ยอดขายรวมวันที่');
+            }
+            document.getElementById('sum-display-date').innerText = res.displayDate || dateVal;
+            document.getElementById('sum-total-sales').innerText = formatMoney(res.totalSales);
+            document.getElementById('sum-receipt-count').innerText = res.receiptCount || 0;
+            document.getElementById('sum-cash').innerText = formatMoney(res.cashTotal);
+            document.getElementById('sum-transfer').innerText = formatMoney(res.transferTotal);
+            document.getElementById('sum-discount').innerText = formatMoney(res.totalDiscount);
+            document.getElementById('sum-pos-front').innerText = formatMoney(res.posFrontTotal);
+            document.getElementById('sum-line-pos').innerText = formatMoney(res.linePosTotal);
+            document.getElementById('sum-delivery').innerText = formatMoney(res.deliveryNoteTotal);
+
+            const tbody = document.getElementById('sum-top-products-body');
+            const tops = Array.isArray(res.topProducts) ? res.topProducts : [];
+            if (tops.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-gray-400">ไม่มีข้อมูลการขายในช่วงเวลาที่เลือก</td></tr>';
+            } else {
+                tbody.innerHTML = tops.map(p =>
+                    '<tr>' +
+                        '<td class="py-2 px-2 text-center font-bold ' + (p.rank <= 3 ? 'text-blue-700' : 'text-gray-600') + '">' + p.rank + '</td>' +
+                        '<td class="py-2 px-2 text-gray-800 font-semibold">' + escapeHtml(p.name) + '</td>' +
+                        '<td class="py-2 px-2 text-center font-bold text-gray-800">' + p.qty + '</td>' +
+                        '<td class="py-2 px-3 text-right font-bold text-blue-700">' + formatMoney(p.amount) + ' ฿</td>' +
+                    '</tr>'
+                ).join('');
+            }
+
+            const rcptBody = document.getElementById('sum-receipts-body');
+            const rcpts = Array.isArray(res.receipts) ? res.receipts : [];
+            if (rcptBody) {
+                if (rcpts.length === 0) {
+                    rcptBody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-gray-400">ไม่มีรายการขายในช่วงเวลาที่เลือก</td></tr>';
+                } else {
+                    rcptBody.innerHTML = rcpts.map(r =>
+                        '<tr>' +
+                            '<td class="py-2 px-2 text-gray-500 whitespace-nowrap">' + escapeHtml(r.date || '-') + '</td>' +
+                            '<td class="py-2 px-2 font-mono font-semibold text-gray-800 whitespace-nowrap">' + escapeHtml(r.receiptNo) + '</td>' +
+                            '<td class="py-2 px-2 text-gray-800">' + escapeHtml(r.customer || 'ลูกค้าทั่วไป') + '</td>' +
+                            '<td class="py-2 px-2 text-center text-gray-700 whitespace-nowrap">' + escapeHtml(r.method || '-') + '</td>' +
+                            '<td class="py-2 px-2 text-right font-bold text-blue-700 whitespace-nowrap">' + formatMoney(r.netTotal) + '</td>' +
+                        '</tr>'
+                    ).join('');
+                }
+            }
+        }
+
         async function loadSalesSummary() {
             initSummaryPeriodInputs();
             const today = getTodayIsoLocal();
@@ -3072,72 +3320,40 @@
 
             const loading = document.getElementById('summary-loading');
             const content = document.getElementById('summary-content');
-            loading.classList.remove('hidden');
-            content.classList.add('hidden');
+            const sumKey = currentSummaryPeriod + ':' + dateVal;
+            const localSumKey = 'lp_hist_summary_v1_' + currentSummaryPeriod + '_' + dateVal;
+            const cachedEntry = clientSummaryCache[sumKey];
+            if (cachedEntry && (Date.now() - cachedEntry.ts) < 30000) {
+                renderSalesSummaryUI(cachedEntry.data, dateVal);
+                loading.classList.add('hidden');
+                content.classList.remove('hidden');
+                return;
+            }
+
+            let renderedFromCache = false;
+            const localSum = lpReadCache(localSumKey, 6 * 60 * 60 * 1000);
+            if (localSum && localSum.ok) {
+                renderSalesSummaryUI(localSum, dateVal);
+                loading.classList.add('hidden');
+                content.classList.remove('hidden');
+                renderedFromCache = true;
+            } else {
+                loading.classList.remove('hidden');
+                content.classList.add('hidden');
+            }
 
             try {
-                const sumKey = currentSummaryPeriod + ':' + dateVal;
-                const cachedEntry = clientSummaryCache[sumKey];
-                const res = (cachedEntry && (Date.now() - cachedEntry.ts) < 30000)
-                    ? cachedEntry.data
-                    : await callGasApi({ action: 'getSalesSummary', date: dateVal, period: currentSummaryPeriod });
-                if (res && res.ok) clientSummaryCache[sumKey] = { ts: Date.now(), data: res };
-                if (!res.ok) {
-                    showToast(res.error || 'ดึงข้อมูลสรุปยอดขายไม่สำเร็จ');
+                const res = await callGasApi({ action: 'getSalesSummary', date: dateVal, period: currentSummaryPeriod });
+                if (res && res.ok) {
+                    clientSummaryCache[sumKey] = { ts: Date.now(), data: res };
+                    lpWriteCache(localSumKey, res);
+                    renderSalesSummaryUI(res, dateVal);
+                } else if (!renderedFromCache) {
+                    showToast((res && res.error) || 'ดึงข้อมูลสรุปยอดขายไม่สำเร็จ');
                     return;
                 }
-
-                currentSalesSummaryData = res;
-                const prefixEl = document.getElementById('sum-period-prefix');
-                if (prefixEl) {
-                    prefixEl.innerText = currentSummaryPeriod === 'year'
-                        ? 'ยอดขายรวมประจำปี'
-                        : (currentSummaryPeriod === 'month' ? 'ยอดขายรวมประจำเดือน' : 'ยอดขายรวมวันที่');
-                }
-                document.getElementById('sum-display-date').innerText = res.displayDate || dateVal;
-                document.getElementById('sum-total-sales').innerText = formatMoney(res.totalSales);
-                document.getElementById('sum-receipt-count').innerText = res.receiptCount || 0;
-                document.getElementById('sum-cash').innerText = formatMoney(res.cashTotal);
-                document.getElementById('sum-transfer').innerText = formatMoney(res.transferTotal);
-                document.getElementById('sum-discount').innerText = formatMoney(res.totalDiscount);
-                document.getElementById('sum-pos-front').innerText = formatMoney(res.posFrontTotal);
-                document.getElementById('sum-line-pos').innerText = formatMoney(res.linePosTotal);
-                document.getElementById('sum-delivery').innerText = formatMoney(res.deliveryNoteTotal);
-
-                const tbody = document.getElementById('sum-top-products-body');
-                const tops = Array.isArray(res.topProducts) ? res.topProducts : [];
-                if (tops.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-gray-400">ไม่มีข้อมูลการขายในช่วงเวลาที่เลือก</td></tr>';
-                } else {
-                    tbody.innerHTML = tops.map(p =>
-                        '<tr>' +
-                            '<td class="py-2 px-2 text-center font-bold ' + (p.rank <= 3 ? 'text-blue-700' : 'text-gray-600') + '">' + p.rank + '</td>' +
-                            '<td class="py-2 px-2 text-gray-800 font-semibold">' + escapeHtml(p.name) + '</td>' +
-                            '<td class="py-2 px-2 text-center font-bold text-gray-800">' + p.qty + '</td>' +
-                            '<td class="py-2 px-3 text-right font-bold text-blue-700">' + formatMoney(p.amount) + ' ฿</td>' +
-                        '</tr>'
-                    ).join('');
-                }
-
-                const rcptBody = document.getElementById('sum-receipts-body');
-                const rcpts = Array.isArray(res.receipts) ? res.receipts : [];
-                if (rcptBody) {
-                    if (rcpts.length === 0) {
-                        rcptBody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-gray-400">ไม่มีรายการขายในช่วงเวลาที่เลือก</td></tr>';
-                    } else {
-                        rcptBody.innerHTML = rcpts.map(r =>
-                            '<tr>' +
-                                '<td class="py-2 px-2 text-gray-500 whitespace-nowrap">' + escapeHtml(r.date || '-') + '</td>' +
-                                '<td class="py-2 px-2 font-mono font-semibold text-gray-800 whitespace-nowrap">' + escapeHtml(r.receiptNo) + '</td>' +
-                                '<td class="py-2 px-2 text-gray-800">' + escapeHtml(r.customer || 'ลูกค้าทั่วไป') + '</td>' +
-                                '<td class="py-2 px-2 text-center text-gray-700 whitespace-nowrap">' + escapeHtml(r.method || '-') + '</td>' +
-                                '<td class="py-2 px-2 text-right font-bold text-blue-700 whitespace-nowrap">' + formatMoney(r.netTotal) + '</td>' +
-                            '</tr>'
-                        ).join('');
-                    }
-                }
             } catch (err) {
-                showToast('เกิดข้อผิดพลาด: ' + err.message);
+                if (!renderedFromCache) showToast('เกิดข้อผิดพลาด: ' + err.message);
             } finally {
                 loading.classList.add('hidden');
                 content.classList.remove('hidden');
@@ -3493,49 +3709,65 @@
             }
         }
 
+        function renderBorrowHistoryCards(listEl, borrows) {
+            cachedBorrows = borrows || [];
+            if (cachedBorrows.length === 0) {
+                listEl.innerHTML = '<div class="py-8 text-center text-gray-400">ยังไม่มีรายการใบยืมสินค้า</div>';
+                return;
+            }
+            listEl.innerHTML = cachedBorrows.map((b, idx) => {
+                const isReturned = b.status === 'คืนแล้ว';
+                const statusBadge = isReturned
+                    ? '<span class="bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-bold text-[10px]">คืนแล้ว</span>'
+                    : '<span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-bold text-[10px]">กำลังยืม</span>';
+                const itemsText = (b.items || []).map(i => escapeHtml(i.name) + ' x' + i.qty).join(', ');
+                return '<div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm space-y-2">' +
+                    '<div class="flex items-start justify-between gap-2">' +
+                        '<div class="min-w-0">' +
+                            '<p class="font-mono font-bold text-[#1e3a8a]">' + escapeHtml(b.borrowNo) + '</p>' +
+                            '<p class="font-semibold text-gray-800">' + escapeHtml(b.borrowerName) + ' <span class="text-gray-400 font-normal">(' + escapeHtml(b.borrowerPhone || '-') + ')</span></p>' +
+                        '</div>' +
+                        statusBadge +
+                    '</div>' +
+                    '<p class="text-[11px] text-gray-500">วันที่ยืม: ' + escapeHtml(b.date) + ' • กำหนดคืน: ' + escapeHtml(b.dueDate || '-') + '</p>' +
+                    '<p class="text-[11px] text-gray-700 bg-gray-50 rounded p-2 border border-gray-100">' + itemsText + '</p>' +
+                    (isReturned && b.returnDate ? '<p class="text-[11px] text-green-700 font-semibold">คืนเมื่อ: ' + escapeHtml(b.returnDate) + '</p>' : '') +
+                    '<div class="flex gap-2 pt-1">' +
+                        '<button type="button" onclick="downloadBorrowPdf(' + idx + ')" class="flex-1 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition"><i class="fas fa-file-pdf mr-1"></i> PDF ใบยืม</button>' +
+                        (!isReturned
+                            ? '<button type="button" onclick="confirmReturnBorrow(' + idx + ')" class="flex-1 py-1.5 bg-[#06C755] hover:bg-[#05b34c] text-white rounded-lg font-bold text-[11px] transition"><i class="fas fa-check mr-1"></i> รับคืนสินค้า</button>'
+                            : '') +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
         async function loadBorrowHistory() {
             const listEl = document.getElementById('borrow-history-list');
-            listEl.innerHTML = '<div class="py-8 text-center text-gray-400"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดประวัติใบยืม...</div>';
+            let renderedFromCache = false;
+            const cached = lpReadCache('lp_hist_borrows_v1', 6 * 60 * 60 * 1000);
+            if (cached && cached.ok) {
+                renderBorrowHistoryCards(listEl, cached.borrows || []);
+                renderedFromCache = true;
+            }
+            if (!renderedFromCache) {
+                listEl.innerHTML = '<div class="py-8 text-center text-gray-400"><i class="fas fa-spinner fa-spin mr-1.5"></i> กำลังโหลดประวัติใบยืม...</div>';
+            }
 
             try {
                 const res = await callGasApi({ action: 'getBorrowHistory' });
                 if (!res.ok) {
-                    listEl.innerHTML = '<div class="py-8 text-center text-red-500">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    if (!renderedFromCache) {
+                        listEl.innerHTML = '<div class="py-8 text-center text-red-500">' + escapeHtml(res.error || 'โหลดข้อมูลไม่สำเร็จ') + '</div>';
+                    }
                     return;
                 }
-                cachedBorrows = res.borrows || [];
-                if (cachedBorrows.length === 0) {
-                    listEl.innerHTML = '<div class="py-8 text-center text-gray-400">ยังไม่มีรายการใบยืมสินค้า</div>';
-                    return;
-                }
-
-                listEl.innerHTML = cachedBorrows.map((b, idx) => {
-                    const isReturned = b.status === 'คืนแล้ว';
-                    const statusBadge = isReturned
-                        ? '<span class="bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-bold text-[10px]">คืนแล้ว</span>'
-                        : '<span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-bold text-[10px]">กำลังยืม</span>';
-                    const itemsText = (b.items || []).map(i => escapeHtml(i.name) + ' x' + i.qty).join(', ');
-                    return '<div class="bg-white rounded-xl border border-gray-200 p-3 shadow-sm space-y-2">' +
-                        '<div class="flex items-start justify-between gap-2">' +
-                            '<div class="min-w-0">' +
-                                '<p class="font-mono font-bold text-[#1e3a8a]">' + escapeHtml(b.borrowNo) + '</p>' +
-                                '<p class="font-semibold text-gray-800">' + escapeHtml(b.borrowerName) + ' <span class="text-gray-400 font-normal">(' + escapeHtml(b.borrowerPhone || '-') + ')</span></p>' +
-                            '</div>' +
-                            statusBadge +
-                        '</div>' +
-                        '<p class="text-[11px] text-gray-500">วันที่ยืม: ' + escapeHtml(b.date) + ' • กำหนดคืน: ' + escapeHtml(b.dueDate || '-') + '</p>' +
-                        '<p class="text-[11px] text-gray-700 bg-gray-50 rounded p-2 border border-gray-100">' + itemsText + '</p>' +
-                        (isReturned && b.returnDate ? '<p class="text-[11px] text-green-700 font-semibold">คืนเมื่อ: ' + escapeHtml(b.returnDate) + '</p>' : '') +
-                        '<div class="flex gap-2 pt-1">' +
-                            '<button type="button" onclick="downloadBorrowPdf(' + idx + ')" class="flex-1 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] transition"><i class="fas fa-file-pdf mr-1"></i> PDF ใบยืม</button>' +
-                            (!isReturned
-                                ? '<button type="button" onclick="confirmReturnBorrow(' + idx + ')" class="flex-1 py-1.5 bg-[#06C755] hover:bg-[#05b34c] text-white rounded-lg font-bold text-[11px] transition"><i class="fas fa-check mr-1"></i> รับคืนสินค้า</button>'
-                                : '') +
-                        '</div>' +
-                    '</div>';
-                }).join('');
+                lpWriteCache('lp_hist_borrows_v1', res);
+                renderBorrowHistoryCards(listEl, res.borrows || []);
             } catch (err) {
-                listEl.innerHTML = '<div class="py-8 text-center text-red-500">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
+                if (!renderedFromCache) {
+                    listEl.innerHTML = '<div class="py-8 text-center text-red-500">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</div>';
+                }
             }
         }
 
@@ -4285,9 +4517,21 @@
         }
 
         async function loadLpOrdersList() {
+            const cached = lpReadCache('lp_hist_orders_v1', 6 * 60 * 60 * 1000);
+            if (cached && cached.ok) {
+                lpOrdersListCache = cached.orders || [];
+                const badge = document.getElementById('lp-order-due-badge');
+                if (badge) {
+                    const dc = Number(cached.dueSoonCount || 0);
+                    badge.innerText = dc;
+                    badge.classList.toggle('hidden', dc <= 0);
+                }
+                renderLpOrdersTable();
+            }
             try {
                 const res = await callGasApi({ action: 'getOrders' });
                 if (res && res.ok) {
+                    lpWriteCache('lp_hist_orders_v1', res);
                     lpOrdersListCache = res.orders || [];
                     const badge = document.getElementById('lp-order-due-badge');
                     if (badge) {
@@ -4574,6 +4818,32 @@
                     if (!lpOrderMetaCache) lpOrderMetaCache = { units: [], categories: [], locations: [], products: [] };
                     if (!Array.isArray(lpOrderMetaCache.products)) lpOrderMetaCache.products = [];
                     lpOrderMetaCache.products.push(res.product);
+                    if (Array.isArray(productCatalogCache)) {
+                        productCatalogCache.push({
+                            id: res.product.id,
+                            name: res.product.name,
+                            unit: res.product.unit || '',
+                            category: res.product.category || '',
+                            lotNo: productData.lot || '',
+                            price: Number(res.product.price) || 0,
+                            imageUrl: res.product.imageUrl || '',
+                            images: res.product.imageUrl ? [res.product.imageUrl] : [],
+                            width: productData.width || '',
+                            length: productData.length || '',
+                            height: productData.height || '',
+                            story: res.product.story || '',
+                            lastUpdated: '',
+                            currentStock: (Number(productData.stock1) || 0) + (Number(productData.stock2) || 0) + (Number(productData.stock3) || 0),
+                            locations: [
+                                { slot: 1, name: productData.location1 || '', stock: Number(productData.stock1) || 0 },
+                                { slot: 2, name: productData.location2 || '', stock: Number(productData.stock2) || 0 },
+                                { slot: 3, name: productData.location3 || '', stock: Number(productData.stock3) || 0 }
+                            ]
+                        });
+                        lpWriteCache('lp_catalog_v1', { version: productCatalogVersion, items: productCatalogCache });
+                    }
+                    productQueryCache.clear();
+                    syncProductCatalogInBackground(true);
                     if (typeof selectLpOrderProduct === 'function') {
                         selectLpOrderProduct(encodeURIComponent(res.product.id));
                     }
